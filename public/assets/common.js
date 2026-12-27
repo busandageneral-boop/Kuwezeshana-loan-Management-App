@@ -116,5 +116,34 @@ const K = (() => {
   }
   async function signOut(all) { try { await api('POST', all ? '/api/auth/logout-all' : '/api/auth/logout', {}); } catch { /* ignore */ } session = { user: null, csrf: null }; }
 
-  return { $, $$, esc, tzs, fmtD, fmtT, fmtPh, waUrl, T, setLang, get lang() { return LANG; }, toast, modal, closeModal, api, loadSession, get session() { return session; }, codeBox, idleWatch, signOut };
+  // ---- passkeys (fingerprint / face / screen lock), using the browser's built-in WebAuthn
+  const b64u = { dec: (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0)).buffer,
+    enc: (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') };
+  const passkeySupported = () => !!(window.PublicKeyCredential && navigator.credentials?.create);
+  const pkErr = (e) => new Error(e?.name === 'NotAllowedError' ? T('Umeghairi au muda umeisha. Jaribu tena.', 'Cancelled or timed out. Try again.')
+    : e?.name === 'InvalidStateError' ? T('Kifaa hiki tayari kina passkey yako.', 'This device already has your passkey.') : (e?.message || String(e)));
+  async function passkeyAdd(remember) {
+    const { options: o, ticket } = await api('POST', '/api/auth/passkey/register-options', {});
+    let c;
+    try {
+      c = await navigator.credentials.create({ publicKey: { ...o, challenge: b64u.dec(o.challenge), user: { ...o.user, id: b64u.dec(o.user.id) },
+        excludeCredentials: (o.excludeCredentials || []).map((x) => ({ ...x, id: b64u.dec(x.id) })) } });
+    } catch (e) { throw pkErr(e); }
+    const response = { id: c.id, rawId: b64u.enc(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults?.() || {}, authenticatorAttachment: c.authenticatorAttachment,
+      response: { clientDataJSON: b64u.enc(c.response.clientDataJSON), attestationObject: b64u.enc(c.response.attestationObject), transports: c.response.getTransports?.() || [] } };
+    return api('POST', '/api/auth/passkey/register', { ticket, response, remember: !!remember });
+  }
+  async function passkeySignIn(remember) {
+    const { options: o, ticket } = await api('POST', '/api/auth/passkey/options', {});
+    let c;
+    try {
+      c = await navigator.credentials.get({ publicKey: { ...o, challenge: b64u.dec(o.challenge), allowCredentials: (o.allowCredentials || []).map((x) => ({ ...x, id: b64u.dec(x.id) })) } });
+    } catch (e) { throw pkErr(e); }
+    const response = { id: c.id, rawId: b64u.enc(c.rawId), type: c.type, clientExtensionResults: c.getClientExtensionResults?.() || {}, authenticatorAttachment: c.authenticatorAttachment,
+      response: { clientDataJSON: b64u.enc(c.response.clientDataJSON), authenticatorData: b64u.enc(c.response.authenticatorData), signature: b64u.enc(c.response.signature), userHandle: c.response.userHandle ? b64u.enc(c.response.userHandle) : undefined } };
+    const r = await api('POST', '/api/auth/passkey/verify', { ticket, response, remember: !!remember });
+    await loadSession(); return r;
+  }
+
+  return { passkeySupported, passkeyAdd, passkeySignIn, $, $$, esc, tzs, fmtD, fmtT, fmtPh, waUrl, T, setLang, get lang() { return LANG; }, toast, modal, closeModal, api, loadSession, get session() { return session; }, codeBox, idleWatch, signOut };
 })();

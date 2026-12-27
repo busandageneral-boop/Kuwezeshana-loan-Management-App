@@ -17,8 +17,24 @@ const COOKIE = SECURE ? '__Host-kw_sid' : 'kw_sid';
 
 // ------------------------------------------------------------------ sessions
 const ABSOLUTE_MS = 12 * 3600e3;
+// ------------------------------------------------------------------ remembered devices (30 days)
+const TRUST_COOKIE = SECURE ? '__Host-kw_td' : 'kw_td';
+const TRUST_MS = 30 * 864e5;
+async function isTrustedDevice(req, userId) {
+  const tok = req.cookies?.[TRUST_COOKIE];
+  if (!tok) return false;
+  return !!(await db.prepare('SELECT 1 FROM trusted_devices WHERE token_hash = ? AND user_id = ? AND expires_at > ?').get(sha(tok), userId, now()));
+}
+async function trustDevice(req, res, userId) {
+  const tok = rand(32), t = now();
+  await db.prepare('INSERT INTO trusted_devices (token_hash, user_id, device, created_at, expires_at) VALUES (?,?,?,?,?)').run(sha(tok), userId, device(req), t, t + TRUST_MS);
+  res.cookie(TRUST_COOKIE, tok, { httpOnly: true, secure: SECURE, sameSite: 'strict', path: '/', maxAge: TRUST_MS });
+}
+const forgetDevices = async (userId) => db.prepare('DELETE FROM trusted_devices WHERE user_id = ?').run(userId);
+
 async function createSession(res, req, user, { mfaOk = false } = {}) {
   const token = rand(32), csrf = rand(24), t = now();
+  if (!mfaOk && user.kind === 'staff' && await isTrustedDevice(req, user.id)) mfaOk = true;
   await db.prepare('INSERT INTO sessions (id_hash, user_id, csrf, mfa_ok, created_at, last_seen, expires_at, ip, device) VALUES (?,?,?,?,?,?,?,?,?)')
     .run(sha(token), user.id, csrf, mfaOk ? 1 : 0, t, t, t + ABSOLUTE_MS, req.ip, device(req));
   res.cookie(COOKIE, token, { httpOnly: true, secure: SECURE, sameSite: 'strict', path: '/', maxAge: ABSOLUTE_MS });
@@ -30,7 +46,7 @@ async function endSession(req, res) {
   if (token) await db.prepare('DELETE FROM sessions WHERE id_hash = ?').run(sha(token));
   res.clearCookie(COOKIE, { path: '/', secure: SECURE, sameSite: 'strict', httpOnly: true });
 }
-const endAllSessions = async (userId) => db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+const endAllSessions = async (userId) => { await db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId); await forgetDevices(userId); };
 
 /** Loads req.user and req.session from the cookie, enforcing idle and absolute timeouts. */
 async function loadSession(req, res, next) {
@@ -93,7 +109,7 @@ async function requireStaff(req, res, next) {
   const u = req.user;
   if (u.kind !== 'staff') return next(forbidden('This page is for staff'));
   if (u.status !== 'active') return next(forbidden(u.status === 'pending' ? 'Your account is waiting for onboarding and CEO approval' : 'Your account is deactivated'));
-  if ((await getSetting('security')).require_mfa && !req.session.mfa_ok) return next(new HttpError(401, 'Enter your authenticator code first'));
+  if ((await getSetting('security')).require_mfa && !req.session.mfa_ok) return next(new HttpError(401, 'Finish two-step sign-in first (passkey or authenticator code)'));
   if (!(await withinHours(u))) return next(forbidden('Staff access is closed outside working hours'));
   req.perms = await permsOf(u);
   next();
@@ -193,4 +209,4 @@ async function maybeMakeCeo(userId) {
 }
 
 module.exports = { createSession, endSession, endAllSessions, loadSession, csrfGuard, logEvent, permsOf, can, withinHours, requireCustomer, requireStaff, need,
-  issueOtp, checkOtp, passwordProblem, hashPassword, checkPassword, totpVerify, totpAt, newTotpSecret, seal, unseal, verifyGoogle, maybeMakeCeo, COOKIE };
+  issueOtp, checkOtp, passwordProblem, hashPassword, checkPassword, totpVerify, totpAt, newTotpSecret, seal, unseal, verifyGoogle, maybeMakeCeo, COOKIE, trustDevice, isTrustedDevice, forgetDevices, sha, rand };

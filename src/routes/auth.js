@@ -28,10 +28,11 @@ async function staffMeta(body) {
 async function publicUser(u, s) {
   if (!u) return null;
   const perms = [...(await A.permsOf(u))];
+  const passkeys = u.kind === 'staff' ? (await db.prepare('SELECT COUNT(*) n FROM passkeys WHERE user_id = ?').get(u.id)).n : 0;
   return {
     id: u.id, kind: u.kind, full_name: u.full_name, email: u.email, phone: u.phone, phone_verified: !!u.phone_verified, status: u.status,
     is_ceo: !!u.is_ceo, role: u.role, role_requested: u.role_requested, admin_request: !!u.admin_request, perms,
-    mfa_enabled: !!u.totp_enabled, mfa_ok: !!s?.mfa_ok, has_password: !!u.password_hash, within_hours: u.kind === 'staff' ? await A.withinHours(u) : true,
+    mfa_enabled: !!u.totp_enabled || passkeys > 0, has_totp: !!u.totp_enabled, passkeys, mfa_ok: !!s?.mfa_ok, has_password: !!u.password_hash, within_hours: u.kind === 'staff' ? await A.withinHours(u) : true,
   };
 }
 
@@ -183,6 +184,7 @@ r.post('/mfa/verify', wrap(async (req, res) => {
   const first = !u.totp_enabled;
   await db.prepare('UPDATE users SET totp_enabled = 1, failed_logins = 0, locked_until = 0 WHERE id = ?').run(u.id);
   await db.prepare('UPDATE sessions SET mfa_ok = 1 WHERE id_hash = ?').run(req.session.id_hash);
+  if (req.body.remember) await A.trustDevice(req, res, u.id);
   await A.logEvent(u.id, first ? 'mfa_enrolled' : 'mfa_verified', req);
   res.json({ ok: true });
 }));
@@ -199,5 +201,114 @@ r.post('/logout-all', async (req, res) => {
   await A.logEvent(req.user.id, 'signout_all', req); await audit(req.user.id, 'Signed out on all devices', '');
   await A.endAllSessions(req.user.id); await A.endSession(req, res); res.json({ ok: true });
 });
+
+// ------------------------------------------------------------------ passkeys (fingerprint / face / screen lock)
+// Free and built into Android, iPhone, Windows and Mac. A passkey proves both "something you have" (the device)
+// and "something you are / know" (fingerprint, face or the device PIN), so it counts as both sign-in steps.
+const WA = require('@simplewebauthn/server');
+const CH_MS = 5 * 60e3;
+const rp = (req) => ({ rpID: process.env.PASSKEY_RP_ID || req.hostname, origin: process.env.PASSKEY_ORIGIN || `${req.protocol}://${req.get('host')}` });
+async function saveChallenge(challenge, kind, userId) {
+  const id = A.rand(18);
+  await db.prepare('DELETE FROM webauthn_challenges WHERE expires_at < ?').run(now());
+  await db.prepare('INSERT INTO webauthn_challenges (id_hash, challenge, user_id, kind, expires_at) VALUES (?,?,?,?,?)').run(A.sha(id), challenge, userId || null, kind, now() + CH_MS);
+  return id;
+}
+async function takeChallenge(id, kind) {
+  const row = await db.prepare('DELETE FROM webauthn_challenges WHERE id_hash = ? AND kind = ? RETURNING *').get(A.sha(String(id || '')), kind);
+  if (!row || row.expires_at < now()) throw bad('That took too long. Please try again.');
+  return row;
+}
+const deviceName = (req) => { const ua = String(req.get('user-agent') || ''); return /iPhone|iPad/.test(ua) ? 'iPhone / iPad' : /Android/.test(ua) ? 'Android phone' : /Windows/.test(ua) ? 'Windows computer' : /Mac/.test(ua) ? 'Mac' : 'This device'; };
+const staffOnly = (req) => { const u = req.user; if (!u || u.kind !== 'staff') throw new HttpError(401, 'Sign in first'); return u; };
+
+// Add a passkey. Allowed after step 1 only while the person has no second step yet (first set-up),
+// otherwise only in a fully verified session – so a stolen password alone can never add one.
+r.post('/passkey/register-options', wrap(async (req, res) => {
+  const u = staffOnly(req);
+  const mine = await db.prepare('SELECT cred_id, transports FROM passkeys WHERE user_id = ?').all(u.id);
+  if ((u.totp_enabled || mine.length) && !req.session.mfa_ok) throw forbidden('Finish signing in first');
+  const opts = await WA.generateRegistrationOptions({
+    rpName: 'KUWEZESHANA', rpID: rp(req).rpID, userName: u.email || u.phone || `staff-${u.id}`, userDisplayName: u.full_name || 'Staff',
+    userID: new TextEncoder().encode(`kw-${u.id}`), attestationType: 'none',
+    excludeCredentials: mine.map((c) => ({ id: c.cred_id, transports: JSON.parse(c.transports) })),
+    authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+  });
+  res.json({ options: opts, ticket: await saveChallenge(opts.challenge, 'reg', u.id) });
+}));
+r.post('/passkey/register', wrap(async (req, res) => {
+  const u = staffOnly(req);
+  const ch = await takeChallenge(req.body.ticket, 'reg');
+  if (ch.user_id !== u.id) throw forbidden('Not allowed');
+  let v;
+  try { v = await WA.verifyRegistrationResponse({ response: req.body.response, expectedChallenge: ch.challenge, expectedOrigin: rp(req).origin, expectedRPID: rp(req).rpID, requireUserVerification: true }); }
+  catch (e) { throw bad('This device could not create a passkey: ' + e.message); }
+  if (!v.verified) throw bad('This device could not create a passkey');
+  const c = v.registrationInfo.credential;
+  const first = !u.totp_enabled && !(await db.prepare('SELECT 1 FROM passkeys WHERE user_id = ?').get(u.id));
+  await db.prepare('INSERT INTO passkeys (user_id, cred_id, public_key, counter, transports, name, created_at) VALUES (?,?,?,?,?,?,?)')
+    .run(u.id, c.id, Buffer.from(c.publicKey).toString('base64url'), c.counter, JSON.stringify(c.transports || []), deviceName(req), now());
+  await db.prepare('UPDATE sessions SET mfa_ok = 1 WHERE id_hash = ?').run(req.session.id_hash);
+  if (req.body.remember) await A.trustDevice(req, res, u.id);
+  await A.logEvent(u.id, 'passkey_added', req, deviceName(req));
+  await audit(u.id, 'Passkey added', deviceName(req));
+  res.json({ ok: true, first });
+}));
+
+// Sign in with a passkey: from the sign-in page (one tap does everything), or as the second step.
+r.post('/passkey/options', wrap(async (req, res) => {
+  const u = req.user?.kind === 'staff' ? req.user : null;
+  const allow = u ? (await db.prepare('SELECT cred_id, transports FROM passkeys WHERE user_id = ?').all(u.id)).map((c) => ({ id: c.cred_id, transports: JSON.parse(c.transports) })) : [];
+  const opts = await WA.generateAuthenticationOptions({ rpID: rp(req).rpID, userVerification: 'required', allowCredentials: allow });
+  res.json({ options: opts, ticket: await saveChallenge(opts.challenge, 'auth', u?.id) });
+}));
+r.post('/passkey/verify', wrap(async (req, res) => {
+  const ch = await takeChallenge(req.body.ticket, 'auth');
+  const credId = String(req.body.response?.id || '');
+  const pk = await db.prepare('SELECT * FROM passkeys WHERE cred_id = ?').get(credId);
+  if (!pk) throw bad('This passkey is not registered here. Sign in with a code, then add a passkey.');
+  if (ch.user_id && ch.user_id !== pk.user_id) throw forbidden('This passkey belongs to a different account');
+  let v;
+  try {
+    v = await WA.verifyAuthenticationResponse({ response: req.body.response, expectedChallenge: ch.challenge, expectedOrigin: rp(req).origin, expectedRPID: rp(req).rpID, requireUserVerification: true,
+      credential: { id: pk.cred_id, publicKey: Buffer.from(pk.public_key, 'base64url'), counter: pk.counter, transports: JSON.parse(pk.transports) } });
+  } catch (e) { await A.logEvent(pk.user_id, 'passkey_failed', req); throw bad('The passkey could not be confirmed. Try again.'); }
+  if (!v.verified) throw bad('The passkey could not be confirmed. Try again.');
+  await db.prepare('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?').run(v.authenticationInfo.newCounter, now(), pk.id);
+  const u = await db.prepare('SELECT * FROM users WHERE id = ?').get(pk.user_id);
+  if (u.status === 'inactive') throw forbidden('Your account is deactivated. Contact the CEO.');
+  let csrf = null;
+  if (req.user?.id === u.id) await db.prepare('UPDATE sessions SET mfa_ok = 1 WHERE id_hash = ?').run(req.session.id_hash);
+  else { if (req.user) await A.endSession(req, res); csrf = await A.createSession(res, req, u, { mfaOk: true }); }
+  await db.prepare('UPDATE users SET failed_logins = 0, locked_until = 0 WHERE id = ?').run(u.id);
+  if (req.body.remember) await A.trustDevice(req, res, u.id);
+  await A.logEvent(u.id, 'passkey_signin', req, pk.name);
+  res.json({ ok: true, csrf });
+}));
+
+// Manage my passkeys and remembered devices
+r.get('/passkeys', wrap(async (req, res) => {
+  const u = staffOnly(req);
+  res.json({
+    passkeys: await db.prepare('SELECT id, name, created_at, last_used_at FROM passkeys WHERE user_id = ? ORDER BY id').all(u.id),
+    remembered: (await db.prepare('SELECT COUNT(*) n FROM trusted_devices WHERE user_id = ? AND expires_at > ?').get(u.id, now())).n,
+    this_device_remembered: await A.isTrustedDevice(req, u.id),
+  });
+}));
+r.delete('/passkeys/:id', wrap(async (req, res) => {
+  const u = staffOnly(req); if (!req.session.mfa_ok) throw forbidden('Finish signing in first');
+  const pk = await db.prepare('SELECT * FROM passkeys WHERE id = ? AND user_id = ?').get(Number(req.params.id), u.id);
+  if (!pk) throw new HttpError(404, 'Not found');
+  const left = (await db.prepare('SELECT COUNT(*) n FROM passkeys WHERE user_id = ?').get(u.id)).n - 1;
+  if (left === 0 && !u.totp_enabled && (await getSetting('security')).require_mfa) throw bad('This is your only second step. Add another passkey (or the authenticator app) before removing it.');
+  await db.prepare('DELETE FROM passkeys WHERE id = ?').run(pk.id);
+  await audit(u.id, 'Passkey removed', pk.name);
+  res.json({ ok: true });
+}));
+r.post('/forget-devices', wrap(async (req, res) => {
+  const u = staffOnly(req); if (!req.session.mfa_ok) throw forbidden('Finish signing in first');
+  await A.forgetDevices(u.id); await audit(u.id, 'Remembered devices cleared', '');
+  res.json({ ok: true });
+}));
 
 module.exports = { router: r, publicUser };

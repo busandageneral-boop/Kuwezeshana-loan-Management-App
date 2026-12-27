@@ -168,6 +168,24 @@ CREATE TABLE IF NOT EXISTS otps (
 );
 CREATE INDEX IF NOT EXISTS otps_target ON otps(target, purpose);
 
+-- Passkeys: the phone's or computer's own fingerprint / face / screen lock (WebAuthn). Free, nothing to install.
+CREATE TABLE IF NOT EXISTS passkeys (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+  cred_id TEXT NOT NULL UNIQUE, public_key TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0,
+  transports TEXT NOT NULL DEFAULT '[]', name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, last_used_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS passkeys_user ON passkeys(user_id);
+-- One-time passkey challenges (5 minutes)
+CREATE TABLE IF NOT EXISTS webauthn_challenges (
+  id_hash TEXT PRIMARY KEY, challenge TEXT NOT NULL, user_id INTEGER, kind TEXT NOT NULL, expires_at INTEGER NOT NULL
+);
+-- "Remember this device": skips the second step on a known device for 30 days
+CREATE TABLE IF NOT EXISTS trusted_devices (
+  token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+  device TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS trusted_devices_user ON trusted_devices(user_id);
+
 CREATE TABLE IF NOT EXISTS login_events (
   id INTEGER PRIMARY KEY, user_id INTEGER, at INTEGER NOT NULL, event TEXT NOT NULL, ip TEXT, device TEXT, detail TEXT
 );

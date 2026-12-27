@@ -3,7 +3,7 @@
 
 - **Website (frontend)** – home page, loan calculator, loan types, contact, and three entry doors: **Customers**, **Staff**, **Administrator**.
 - **Customer portal** (`/#/akaunti`) – open an account with an **SMS code, e-mail code or Google**, fill in the registration form, upload a NIDA photo and passport photo, and the loan account (**KUW-000001…**) opens **automatically** when every requirement is met. Then apply for a loan online and follow the balance, schedule and payments. Swahili first, English button.
-- **Staff login portal** (`/staff`) – sign in with a code, password or Google, **plus an authenticator code** (two-step sign-in). New staff create an account and wait: the server refuses activation until **HR onboarding is complete and the CEO approves**. Forgot password by code.
+- **Staff login portal** (`/staff`) – sign in with **one tap using the phone's or computer's fingerprint, face or screen PIN (passkey)** – free, nothing to install – or with a code, password or Google followed by a passkey or authenticator code. Trusted devices can be remembered for 30 days. New staff create an account and wait: the server refuses activation until **HR onboarding is complete and the CEO approves**. Forgot password by code.
 - **Admin portal** (`/staff#/admin`) – admin sign in and registration; signed-in card, **sign out / sign out on all devices**, **create staff accounts**, people waiting for approval, create customer accounts, shortcuts.
 - **Back office – lending and collection**: dashboard (portfolio, collections, arrears, PAR 30, follow-ups due, profit this month), borrowers (KYC verification, documents, saved GPS home location), loans (flat or reducing interest, approve, pay out, schedule, penalties, write-off), **top-ups** (the new loan clears the old one first; interest not yet due is waived; the borrower receives the difference), repayments (cash, mobile money, bank; optional GPS of field collections; two-person reversals), online customers, reports.
 - **CRM – Follow-ups**: today's list of promises to pay that are due and late borrowers nobody has contacted for 3 days; log calls, SMS, WhatsApp, visits and promises to pay (kept / broken); **prospects** pipeline (new → contacted → interested → applied → became borrower / lost) with next steps, and one click to register a prospect as a borrower.
@@ -130,7 +130,7 @@ Put Nginx or Caddy in front for HTTPS.
 
 ## 4. First use
 1. Open `https://your-domain/staff#/admin-register` → **Register as administrator** with the **CEO_EMAIL** address → enter the code → you are the **CEO**.
-2. Scan the QR code with **Google Authenticator** or **Microsoft Authenticator**, enter the 6-digit code. The **Admin portal** opens.
+2. Tap **Create a passkey on this device** and use your fingerprint, face or screen PIN. The **Admin portal** opens. From then on, tap **Sign in with fingerprint / face** – no code needed. Add a passkey on each phone or computer you use (*Admin portal → Fingerprint / face sign-in*). A device with no screen lock can use Google or Microsoft Authenticator (free) instead.
 3. **Settings**: check the company details, help numbers, Lipa namba / bank details, and confirm the **loan products** (the four installed are sample terms).
 4. **Admin portal → Create a staff account** for each staff member, or let them register at `/staff#/register`.
 5. **Staff onboarding** (HR): create each employee record (NIDA/passport, TIN, phone, position), record the signed consent, upload the passport photo, ID copy, contract and fingerprint card, tick the checks, and link the record to their login.
@@ -142,11 +142,11 @@ Put Nginx or Caddy in front for HTTPS.
 - **Backups**: `npm run backup` (safe while running; keeps the last 30). Schedule it daily, e.g. `crontab -e` → `0 2 * * * cd ~/kuwezeshana-app && npm run backup`. Also copy `DATA_DIR/backups` and `DATA_DIR/uploads` off the server every week.
 - **Restore**: stop the app, copy a backup file to `DATA_DIR/kuwezeshana.db`, start the app.
 - **Updates**: replace the program files (never `DATA_DIR` or `.env`), `npm ci --omit=dev`, restart.
-- **CEO lost the authenticator phone**: on the server, in the app folder, run `npm run reset-ceo-mfa`, then sign in again and scan a new QR code. (Staff: the CEO resets them in *Staff & approvals*.)
+- **CEO lost the phone with the passkey / authenticator**: first use *Sign out on all devices* from another device if you can. On a Hostinger server run `npm run reset-ceo-mfa` in the app folder; on Vercel, run it on your computer with the Turso settings in `.env`. Then sign in with a code and create a new passkey. (Staff: the CEO resets them in *Staff & approvals*.)
 - Monthly: read the **Sign-in log** and **Audit log**, deactivate unused staff, compare the cash book with **Reports**.
 
 ## 6. Security built in
-- Two-step sign-in (authenticator) for all staff, CEO included; staff passwords 10+ characters with letters and numbers; lock-out after 5 wrong passwords or codes; codes expire in 10 minutes, 5 tries each, 1-minute resend wait; no "account fishing" (same answer for unknown accounts).
+- Two-step sign-in for all staff, CEO included: a passkey (fingerprint / face / screen PIN, which counts as both steps and cannot be phished) or a code plus an authenticator app; "remember this device" for 30 days, cleared by *Sign out on all devices*; staff passwords 10+ characters with letters and numbers; lock-out after 5 wrong passwords or codes; codes expire in 10 minutes, 5 tries each, 1-minute resend wait; no "account fishing" (same answer for unknown accounts).
 - Sessions in secure, http-only, same-site cookies; automatic sign-out after inactivity (15 min staff, 30 min customers); sign out on all devices.
 - CSRF protection on every change, requests from other websites refused; strict Content-Security-Policy (scripts only from this site), HSTS, no framing, no MIME sniffing; rate limits on sign-in and on the whole API.
 - Permissions checked on the **server** for every request; loan officers see only their own borrowers; cashiers find borrowers by account/phone only; ID numbers masked for roles that don't need them; CEO-only rights (staff, settings, HR, audit, export).
@@ -155,7 +155,7 @@ Put Nginx or Caddy in front for HTTPS.
 - Expenses, approved payroll, top-up settlements and field visits cannot be changed or deleted (database triggers).
 - Uploaded files are checked by content (JPG/PNG/WEBP/PDF), stored outside the website folder with random names, and only shown to people allowed to see them.
 - Audit log and sign-in log cannot be changed or deleted (database triggers) and the audit log is **hash-chained**, so any tampering shows up in the integrity check; payments, loans and borrowers cannot be deleted.
-- Authenticator secrets are encrypted with `SECRET_KEY`; passwords are stored with bcrypt.
+- Authenticator secrets are encrypted with `SECRET_KEY`; passkeys store only a public key (the fingerprint never leaves the phone); passwords are stored with bcrypt.
 
 **Your part**: HTTPS only, a strong `SECRET_KEY`, daily backups, server updates (`sudo apt upgrade`), SSH keys instead of passwords on a VPS, and an independent security test before large volumes.
 
@@ -165,7 +165,7 @@ Put Nginx or Caddy in front for HTTPS.
 - Keep the signed consent for every customer and employee (the forms record it).
 
 ## 8. Checking the program
-`npm test` runs the automated checks against a throw-away database (`npm run test:libsql` runs them on the Turso engine, `npm run test:all` runs both): customer sign-up and automatic account; documents checked by content; one account per NIDA/phone; code and password limits; staff pending until onboarding and approval; authenticator required; CSRF and other-website requests refused; officer/cashier visibility; approval needs verified documents; pay-out schedule and balances; mobile money reference required and not reused; two-person reversals; untouchable records; audit chain; admin-created accounts; sign out on all devices; and, for the business modules, top-ups (old loan cleared, future interest waived, correct cash to borrower), CRM visibility and promises, GPS visits, expenses and two-person voids, payroll figures (PAYE, NSSF, WCF), CEO-only approval and locked payslips, profit & loss figures, and leave rules.
+`npm test` runs the automated checks against a throw-away database (`npm run test:libsql` runs them on the Turso engine, `npm run test:all` runs both): customer sign-up and automatic account; documents checked by content; one account per NIDA/phone; code and password limits; staff pending until onboarding and approval; authenticator required; passkey set-up, one-tap sign-in, single-use challenges, wrong-website and unknown passkeys refused, remembered devices; CSRF and other-website requests refused; officer/cashier visibility; approval needs verified documents; pay-out schedule and balances; mobile money reference required and not reused; two-person reversals; untouchable records; audit chain; admin-created accounts; sign out on all devices; and, for the business modules, top-ups (old loan cleared, future interest waived, correct cash to borrower), CRM visibility and promises, GPS visits, expenses and two-person voids, payroll figures (PAYE, NSSF, WCF), CEO-only approval and locked payslips, profit & loss figures, and leave rules.
 
 ## 9. Good to know
 - **GPS needs HTTPS.** Phones only give the location to a website opened over `https://`. Staff must allow location for the site the first time. GPS is less precise indoors and can be faked with special apps, so check visits flagged as far from the saved home.
