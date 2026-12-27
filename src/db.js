@@ -370,7 +370,13 @@ const DEFAULT_SETTINGS = {
   },
 };
 // ---------------------------------------------------------------- first start / upgrade (runs once per process)
-async function addCol(table, col, def) { if (!(await db.prepare(`PRAGMA table_info(${table})`).all()).some((c) => c.name === col)) await db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`); }
+// Two servers can start at the same moment on a new database (Vercel starts several copies), so every
+// step here must be safe to run twice at once: a column another copy just added is fine.
+async function addCol(table, col, def) {
+  if ((await db.prepare(`PRAGMA table_info(${table})`).all()).some((c) => c.name === col)) return;
+  try { await db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`); }
+  catch (e) { if (!/duplicate column/i.test(String(e.message))) throw e; }
+}
 async function setup() {
   if (!TURSO_URL) { await engine.pragma('journal_mode = WAL'); await engine.pragma('busy_timeout = 5000'); }
   await engine.pragma('foreign_keys = ON');
@@ -398,17 +404,36 @@ async function setup() {
     await db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('modules_v2', 'true')").run();
   }
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) await db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run(k, JSON.stringify(v));
-  if (!(await db.prepare('SELECT 1 FROM products LIMIT 1').get())) {
+  // In one write transaction, so two copies starting together cannot both add the sample products.
+  await db.transaction(async () => {
+    if (await db.prepare('SELECT 1 FROM products LIMIT 1').get()) return;
     // Sample terms – the CEO confirms or changes them in Settings → Loan products.
     const p = db.prepare('INSERT INTO products (name, rate_pct, interest_type, frequency, installments, fee_pct, penalty_pct, min_amount, max_amount) VALUES (?,?,?,?,?,?,?,?,?)');
     await p.run('Mkopo wa Biashara (business)', 10, 'flat', 'weekly', 12, 2, 5, 100000, 3000000);
     await p.run('Mkopo wa Kikundi (group)', 8, 'flat', 'weekly', 16, 1, 5, 50000, 1000000);
     await p.run('Mkopo wa Mshahara (salary)', 5, 'reducing', 'monthly', 6, 2, 3, 200000, 5000000);
     await p.run('Mkopo Binafsi (individual)', 8, 'flat', 'monthly', 6, 2, 5, 100000, 5000000);
+  })();
+}
+// If setup fails (database briefly unreachable, a race), the next request tries again instead of the
+// server staying broken until it is restarted.
+let setupRun = null;
+async function setupWithRetry() {
+  for (let attempt = 1; ; attempt++) {
+    try { return await setup(); }
+    catch (e) {
+      // another copy is setting up at the same moment: wait a little and go again
+      if (attempt >= 6 || !/busy|locked|duplicate column|already exists/i.test(String(e.message))) throw e;
+      await new Promise((r) => setTimeout(r, 150 * attempt + Math.random() * 200));
+    }
   }
 }
-const ready = setup();
-ready.catch((e) => console.error('[setup] Database setup failed:', e));
+function ensureReady() {
+  if (!setupRun) setupRun = setupWithRetry().catch((e) => { console.error('[setup] Database setup failed, will retry on the next request:', e); setupRun = null; throw e; });
+  return setupRun;
+}
+const ready = ensureReady();
+ready.catch(() => {}); // logged above; requests call ensureReady() again
 
 // ---------------------------------------------------------------- helpers
 async function getSetting(key) { const r = await db.prepare('SELECT value FROM settings WHERE key = ?').get(key); return r ? JSON.parse(r.value) : DEFAULT_SETTINGS[key]; }
@@ -444,4 +469,4 @@ async function verifyAudit() {
   return { ok: true, checked: n };
 }
 
-module.exports = { db, ready, now, getSetting, setSetting, nextNo, pad, audit, verifyAudit, PERMS, CEO_ONLY, DATA_DIR, ON_VERCEL, TURSO_URL };
+module.exports = { db, ready, ensureReady, now, getSetting, setSetting, nextNo, pad, audit, verifyAudit, PERMS, CEO_ONLY, DATA_DIR, ON_VERCEL, TURSO_URL };

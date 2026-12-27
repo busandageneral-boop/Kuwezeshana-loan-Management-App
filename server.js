@@ -7,7 +7,7 @@ const express = require('express');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
-const { db, ready, ON_VERCEL } = require('./src/db');
+const { db, ready, ensureReady, ON_VERCEL } = require('./src/db');
 const A = require('./src/auth');
 const { recomputeAll } = require('./src/loans');
 const { HttpError, asyncRouter } = require('./src/util');
@@ -17,7 +17,7 @@ app.disable('x-powered-by');
 if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? true : Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
 else if (ON_VERCEL) app.set('trust proxy', true);
 // The database is prepared once per process (tables, defaults); requests wait for it on a cold start.
-app.use(async (req, res, next) => { await ready; next(); });
+app.use(async (req, res, next) => { await ensureReady(); next(); });
 
 const google = !!process.env.GOOGLE_CLIENT_ID;
 app.use(helmet({
