@@ -311,10 +311,10 @@ r.get('/meta', async (req, res) => res.json({ perms: PERMS, ceo_only: CEO_ONLY, 
   products: await db.prepare('SELECT * FROM products ORDER BY active DESC, name').all(), settings: { company: await getSetting('company'), lending: await getSetting('lending'), finance: await getSetting('finance') } }));
 
 r.get('/staff', need('staff.manage'), async (req, res) => {
-  const rows = await db.prepare("SELECT id, full_name, email, phone, status, is_ceo, role, extra_perms, role_requested, admin_request, totp_enabled, (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = users.id) passkeys, created_at, last_login_at FROM users WHERE kind = 'staff' ORDER BY is_ceo DESC, status, full_name").all();
+  const rows = await db.prepare("SELECT id, full_name, email, phone, status, is_ceo, role, extra_perms, role_requested, admin_request, totp_enabled, created_at, last_login_at FROM users WHERE kind = 'staff' ORDER BY is_ceo DESC, status, full_name").all();
   res.json(await Promise.all(rows.map(async (u) => ({ ...u, extra_perms: JSON.parse(u.extra_perms || '[]'), perms: [...(await A.permsOf(u))], onboarding: u.is_ceo ? null : await onboardingStatus(u.id),
-    last_event: await db.prepare("SELECT at, event, device FROM login_events WHERE user_id = ? AND event IN ('signin','mfa_verified','passkey_signin') ORDER BY id DESC LIMIT 1").get(u.id) || null,
-    failed_7d: (await db.prepare("SELECT COUNT(*) c FROM login_events WHERE user_id = ? AND event IN ('mfa_failed','password_failed','passkey_failed') AND at > ?").get(u.id, now() - 7 * 864e5)).c }))));
+    last_event: await db.prepare("SELECT at, event, device FROM login_events WHERE user_id = ? AND event IN ('signin','mfa_verified') ORDER BY id DESC LIMIT 1").get(u.id) || null,
+    failed_7d: (await db.prepare("SELECT COUNT(*) c FROM login_events WHERE user_id = ? AND event IN ('mfa_failed','password_failed') AND at > ?").get(u.id, now() - 7 * 864e5)).c }))));
 });
 r.post('/staff/:id/access', need('staff.manage'), wrap(async (req, res) => {
   const u = await db.prepare("SELECT * FROM users WHERE id = ? AND kind = 'staff'").get(Number(req.params.id)); if (!u) throw notFound();
@@ -339,7 +339,6 @@ r.post('/staff/:id/reset-mfa', need('staff.manage'), wrap(async (req, res) => {
   if (u.id === ME(req)) throw forbidden('Ask the CEO to reset your own authenticator');
   if (u.is_ceo) throw forbidden('The CEO authenticator can only be reset on the server (see README)');
   await db.prepare('UPDATE users SET totp_secret = NULL, totp_enabled = 0, failed_logins = 0, locked_until = 0 WHERE id = ?').run(u.id);
-  await db.prepare('DELETE FROM passkeys WHERE user_id = ?').run(u.id);
   await A.endAllSessions(u.id);
   await audit(ME(req), 'Reset authenticator app', u.full_name);
   res.json({ ok: true });

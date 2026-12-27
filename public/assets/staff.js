@@ -25,17 +25,13 @@
     let mode = 'code';
     const draw = () => {
       $('#root').innerHTML = card(admin ? T('Ingia kama msimamizi', 'Admin sign in') : T('Ingia', 'Staff sign in'),
-        admin ? T('Mkurugenzi Mtendaji na wasimamizi. Ukishaweka passkey, gusa kitufe na uweke kidole – basi.', 'CEO and administrators. Once you have a passkey, tap the button and use your fingerprint – that is all.') : '',
-        `${K.passkeySupported() ? `<button class="btn p" id="pk-in" type="button" style="width:100%;padding:14px;font-size:16px">🔐 ${T('Ingia kwa alama ya kidole / uso', 'Sign in with fingerprint / face')}</button>
-        <label class="chk" style="margin-top:8px"><input type="checkbox" id="pk-rem" checked> <span>${T('Kumbuka kifaa hiki kwa siku 30', 'Remember this device for 30 days')}</span></label><p class="note warn" id="pk-m" hidden></p>
-        <p class="hint" style="text-align:center;margin:10px 0">${T('au tumia namba ya siri au neno la siri', 'or use a code or password')}</p>` : ''}
-        <div class="seg"><button type="button" data-mode="code" class="${mode === 'code' ? 'on' : ''}">${T('Namba ya siri / Google', 'Code / Google')}</button><button type="button" data-mode="pw" class="${mode === 'pw' ? 'on' : ''}">${T('Neno la siri', 'Password')}</button></div><div id="sin" style="margin-top:12px"></div>
+        T('Weka simu au barua pepe yako, tutakutumia namba ya siri ya tarakimu 6. Basi.', 'Enter your phone or e-mail and we send you a 6-digit code. That is all.'),
+        `<div class="seg"><button type="button" data-mode="code" class="${mode === 'code' ? 'on' : ''}">${T('Namba ya siri / Google', 'Code / Google')}</button><button type="button" data-mode="pw" class="${mode === 'pw' ? 'on' : ''}">${T('Neno la siri', 'Password')}</button></div><div id="sin" style="margin-top:12px"></div>
         <div class="acts" style="justify-content:space-between"><a href="#/reset">${T('Umesahau neno la siri?', 'Forgot password?')}</a><a href="#/${admin ? 'admin-register' : 'register'}">${admin ? T('Jisajili kama msimamizi', 'Register as admin') : T('Mfanyakazi mpya? Fungua akaunti', 'New staff member? Create an account')}</a></div>
         ${K.session.expired ? `<p class="note">${T('Ulitolewa kwa sababu ya kutokuwa na shughuli.', 'You were signed out after a period of no activity.')}</p>` : ''}`, { admin });
       bindLang();
       $$('[data-mode]').forEach((b) => (b.onclick = () => { mode = b.dataset.mode; draw(); }));
       const done = () => { if (admin) sessionStorage.setItem('kw_admin', '1'); route(); };
-      if ($('#pk-in')) $('#pk-in').onclick = async () => { $('#pk-in').disabled = true; $('#pk-m').hidden = true; try { await K.passkeySignIn($('#pk-rem').checked); done(); } catch (e) { $('#pk-in').disabled = false; $('#pk-m').textContent = e.message; $('#pk-m').hidden = false; } };
       if (mode === 'code') K.codeBox($('#sin'), { purpose: 'staff_login', google: !!K.session.google_client_id, googlePurpose: 'staff', sw: true, onDone: done });
       else {
         $('#sin').innerHTML = `<div class="one"><div><label for="pw-i">${T('Barua pepe au simu', 'E-mail or phone')}</label><input id="pw-i" autocomplete="username"></div><div><label for="pw-p">${T('Neno la siri', 'Password')}</label><input id="pw-p" type="password" autocomplete="current-password"></div><button class="btn p" id="pw-go">${T('Endelea', 'Continue')}</button><p class="note warn" id="pw-m" hidden></p></div>`;
@@ -74,53 +70,29 @@
     $('#rs-send').onclick = async () => { try { const r = await api('POST', '/api/auth/code', { channel: ch, target: $('#rs-t').value, purpose: 'reset' }); m((r.dev_code ? 'Test code: ' + r.dev_code + '. ' : '') + T('Kama akaunti ipo, namba ya siri imetumwa.', 'If the account exists, a code was sent.')); } catch (e) { m(e.message); } };
     $('#rs-go').onclick = async () => { try { await api('POST', '/api/auth/password-reset', { channel: ch, target: $('#rs-t').value, code: $('#rs-c').value, new_password: $('#rs-p').value }); toast(T('Neno la siri limebadilishwa. Ingia sasa.', 'Password changed. Sign in now.')); location.hash = '#/login'; } catch (e) { m(e.message); } };
   }
-  async function mfaScreen(useApp) {
-    const u = U(), admin = sessionStorage.getItem('kw_admin') === '1', pk = K.passkeySupported();
-    const rem = `<label class="chk"><input type="checkbox" id="mf-rem" checked> <span>${T('Kumbuka kifaa hiki kwa siku 30 (usiulizwe tena hapa)', "Remember this device for 30 days (don't ask again here)")}</span></label>`;
-    const so = `<button class="lnk" id="so">${T('Toka', 'Sign out')}</button>`;
-    let appSetup = null;
-    if (!u.mfa_enabled && (!pk || useApp)) appSetup = await api('POST', '/api/auth/mfa/setup', {});
-    if (!u.mfa_enabled && pk && !useApp) {
-      // First time: one tap to create a passkey with the phone's / computer's own fingerprint, face or screen lock
-      $('#root').innerHTML = card(T('Linda akaunti yako kwa alama ya kidole', 'Protect your account with your fingerprint'), T('Hufanyika mara moja tu. Hakuna programu ya kupakua, hakuna malipo.', 'Done once. No app to install, nothing to pay.'),
-        `<ol class="tips"><li>${T('Gusa kitufe hapa chini.', 'Tap the button below.')}</li><li>${T('Simu au kompyuta itakuomba alama ya kidole, uso au PIN ya skrini.', 'Your phone or computer asks for your fingerprint, face or screen PIN.')}</li><li>${T('Basi! Kuanzia sasa unaingia kwa kugusa mara moja.', 'Done! From now on you sign in with one tap.')}</li></ol>
-        <div class="one"><button class="btn p" id="pk-add" style="padding:14px;font-size:16px">🔐 ${T('Weka passkey kwenye kifaa hiki', 'Create a passkey on this device')}</button>${rem}<p class="note warn" id="mf-m" hidden></p>
-        <button class="lnk" id="use-app">${T('Kifaa hiki hakina alama ya kidole? Tumia programu ya authenticator (bure)', 'No fingerprint or screen lock on this device? Use an authenticator app (free) instead')}</button>${so}</div>`, { admin });
-    } else if (!u.mfa_enabled) {
-      $('#root').innerHTML = card(T('Weka uthibitisho wa hatua mbili', 'Set up two-step sign-in'), T('Hii inafanyika mara moja.', 'This is done once.'),
-        `<ol class="tips"><li>${T('Pakua <b>Google Authenticator</b> au <b>Microsoft Authenticator</b> (bure).', 'Install <b>Google Authenticator</b> or <b>Microsoft Authenticator</b> (both free).')}</li><li>${T('Bonyeza + kisha changanua picha hii.', 'Tap + and scan this code.')}</li><li>${T('Andika namba ya tarakimu 6.', 'Type the 6-digit code it shows.')}</li></ol>
-        <p style="text-align:center"><img src="${appSetup.qr}" alt="QR code for your authenticator app" width="220" height="220"></p><p class="hint">${T('Huwezi kuchanganua? Weka ufunguo huu:', "Can't scan? Enter this key:")} <code style="word-break:break-all">${esc(appSetup.secret)}</code></p>
-        <div class="one"><input id="mf-c" class="code-in" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="6-digit code"><button class="btn p" id="mf-go">${T('Thibitisha na endelea', 'Confirm and continue')}</button>${rem}<p class="note warn" id="mf-m" hidden></p>${pk ? `<button class="lnk" id="use-pk">← ${T('Tumia alama ya kidole badala yake', 'Use fingerprint instead')}</button>` : ''}${so}</div>`, { admin });
-    } else if (u.passkeys && pk && !useApp) {
-      $('#root').innerHTML = card(T('Thibitisha ni wewe', "Confirm it's you"), T('Gusa kitufe na uweke alama ya kidole, uso au PIN ya skrini.', 'Tap the button and use your fingerprint, face or screen PIN.'),
-        `<div class="one"><button class="btn p" id="pk-go" style="padding:14px;font-size:16px">🔐 ${T('Thibitisha kwa alama ya kidole / uso', 'Confirm with fingerprint / face')}</button>${rem}<p class="note warn" id="mf-m" hidden></p>
-        ${u.has_totp ? `<button class="lnk" id="use-app">${T('Tumia namba ya authenticator badala yake', 'Use an authenticator code instead')}</button>` : `<p class="hint">${T('Uko kwenye kifaa kingine? Tumia simu yako: kivinjari kitaonyesha QR ya kuchanganua.', 'On a different computer? Choose "use a phone" in the window that opens and scan the QR with your phone.')}</p>`}${so}</div>`, { admin });
-    } else {
-      $('#root').innerHTML = card(T('Weka namba ya uthibitisho', 'Enter your authenticator code'), T('Fungua programu yako ya authenticator na uandike namba ya KUWEZESHANA.', 'Open your authenticator app and type the KUWEZESHANA code.'),
-        `<div class="one"><input id="mf-c" class="code-in" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="6-digit code" autofocus><button class="btn p" id="mf-go">${T('Thibitisha', 'Verify')}</button>${rem}<p class="note warn" id="mf-m" hidden></p>${u.passkeys && pk ? `<button class="lnk" id="use-pk">← ${T('Tumia alama ya kidole badala yake', 'Use fingerprint instead')}</button>` : ''}<p class="hint">${T('Umepoteza simu? Mwombe Mkurugenzi akurudishie (reset).', 'Lost your phone? Ask the CEO to reset your two-step sign-in.')}</p>${so}</div>`, { admin });
-    }
+  // Signed in with a password or Google: confirm with a one-time code sent to the person's own phone or e-mail
+  async function mfaScreen(channel) {
+    const u = U(), admin = sessionStorage.getItem('kw_admin') === '1', opts = u.code_to || [];
+    const ch = channel || opts[0]?.channel;
+    const where = opts.find((o) => o.channel === ch);
+    $('#root').innerHTML = card(T('Weka namba ya siri', 'Enter your code'), where ? T(`Tumekutumia namba ya tarakimu 6 kwa ${where.masked}.`, `We sent a 6-digit code to ${where.masked}.`) : T('Akaunti yako haina simu au barua pepe iliyothibitishwa.', 'Your account has no confirmed phone or e-mail.'),
+      `<div class="one">${where ? `<input id="mf-c" class="code-in" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="6-digit code">
+      <button class="btn p" id="mf-go">${T('Endelea', 'Continue')}</button>
+      <label class="chk"><input type="checkbox" id="mf-rem" checked> <span>${T('Kumbuka kifaa hiki kwa siku 30', 'Remember this device for 30 days')}</span></label>
+      <p class="note" id="mf-m" hidden></p>
+      <div class="acts" style="justify-content:space-between"><button class="lnk" id="mf-again">${T('Tuma tena', 'Send again')}</button>${opts.length > 1 ? `<button class="lnk" id="mf-other">${opts.find((o) => o.channel !== ch).channel === 'sms' ? T('Tuma kwa simu badala yake', 'Send to my phone instead') : T('Tuma kwa barua pepe badala yake', 'Send to my e-mail instead')}</button>` : ''}</div>` : ''}
+      <button class="lnk" id="so">${T('Toka', 'Sign out')}</button></div>`, { admin });
     bindLang();
-    const fail = (e, btn) => { if (btn) btn.disabled = false; $('#mf-m').textContent = e.message; $('#mf-m').hidden = false; };
-    const after = async () => { await K.loadSession(); if (admin) location.hash = '#/adminportal'; route(); };
-    const remember = () => !!$('#mf-rem')?.checked;
-    if ($('#pk-add')) $('#pk-add').onclick = async () => { const b = $('#pk-add'); b.disabled = true; try { await K.passkeyAdd(remember()); toast(T('Passkey imewekwa. Ijayo, gusa tu na uweke kidole.', 'Passkey created. Next time just tap and use your fingerprint.')); await after(); } catch (e) { fail(e, b); } };
-    if ($('#pk-go')) { $('#pk-go').onclick = async () => { const b = $('#pk-go'); b.disabled = true; try { await K.passkeySignIn(remember()); await after(); } catch (e) { fail(e, b); } }; $('#pk-go').focus(); }
-    if ($('#mf-go')) {
-      const go = async () => { $('#mf-go').disabled = true; try { await api('POST', '/api/auth/mfa/verify', { code: $('#mf-c').value, remember: remember() }); if (pk && !u.passkeys) return offerPasskey(after); await after(); } catch (e) { fail(e, $('#mf-go')); } };
-      $('#mf-go').onclick = go; $('#mf-c').onkeydown = (e) => { if (e.key === 'Enter') go(); }; $('#mf-c').focus();
-    }
-    if ($('#use-app')) $('#use-app').onclick = () => mfaScreen(true);
-    if ($('#use-pk')) $('#use-pk').onclick = () => mfaScreen(false);
+    const m = (t, warn) => { if (!$('#mf-m')) return; $('#mf-m').textContent = t; $('#mf-m').hidden = !t; $('#mf-m').classList.toggle('warn', !!warn); };
+    const send = async () => { try { const r = await api('POST', '/api/auth/step/send', { channel: ch }); if (r.done) { await K.loadSession(); return route(); } m(r.dev_code ? 'Test code: ' + r.dev_code : ''); } catch (e) { m(e.message, true); } };
     $('#so').onclick = async () => { await K.signOut(); location.hash = '#/login'; route(); };
-  }
-  // After an authenticator code: offer to switch to one-tap fingerprint sign-in
-  function offerPasskey(after) {
-    const admin = sessionStorage.getItem('kw_admin') === '1';
-    $('#root').innerHTML = card(T('Ijayo, ingia kwa kugusa mara moja?', 'Sign in with one tap next time?'), T('Weka passkey: simu au kompyuta yako itatumia alama ya kidole, uso au PIN ya skrini. Bure, hakuna programu.', 'Create a passkey: your phone or computer uses your fingerprint, face or screen PIN. Free, no app.'),
-      `<div class="one"><button class="btn p" id="op-add" style="padding:14px;font-size:16px">🔐 ${T('Ndiyo, weka passkey', 'Yes, create a passkey')}</button><p class="note warn" id="op-m" hidden></p><button class="lnk" id="op-skip">${T('Si sasa', 'Not now')}</button></div>`, { admin });
-    bindLang();
-    $('#op-add').onclick = async () => { $('#op-add').disabled = true; try { await K.passkeyAdd(true); toast(T('Passkey imewekwa.', 'Passkey created.')); await after(); } catch (e) { $('#op-add').disabled = false; $('#op-m').textContent = e.message; $('#op-m').hidden = false; } };
-    $('#op-skip').onclick = after;
+    if (!where) return;
+    const go = async () => { $('#mf-go').disabled = true; try { await api('POST', '/api/auth/step/verify', { channel: ch, code: $('#mf-c').value, remember: $('#mf-rem').checked }); await K.loadSession(); if (admin) location.hash = '#/adminportal'; route(); } catch (e) { $('#mf-go').disabled = false; m(e.message, true); } };
+    $('#mf-go').onclick = go; $('#mf-c').onkeydown = (e) => { if (e.key === 'Enter') go(); }; $('#mf-c').oninput = () => { if ($('#mf-c').value.replace(/\D/g, '').length === 6) go(); };
+    $('#mf-again').onclick = send;
+    if ($('#mf-other')) $('#mf-other').onclick = () => mfaScreen(opts.find((o) => o.channel !== ch).channel);
+    $('#mf-c').focus();
+    send();
   }
   async function pendingScreen() {
     const u = U();
@@ -335,9 +307,9 @@
     const waiting = rows.filter((u) => u.status === 'pending');
     v.innerHTML = `<h1>Staff & approvals</h1>
       <div class="panel"><h2>Waiting for approval (${waiting.length})</h2>${waiting.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Login</th><th>Asks for</th><th>Onboarding</th><th></th></tr></thead><tbody>${waiting.map((u) => `<tr><td data-l="Name">${esc(u.full_name)}${u.admin_request ? ' <span class="pill info">asks for admin rights</span>' : ''}</td><td data-l="Login">${esc(u.email || fmtPh(u.phone))}</td><td data-l="Asks for">${esc(ROLE_NAMES[u.role_requested] || u.role_requested || '')}</td><td data-l="Onboarding">${u.onboarding.complete ? '<span class="pill ok">Complete</span>' : `<span class="pill wait">${u.onboarding.missing.length} missing</span><div class="hint">${esc(u.onboarding.missing.slice(0, 3).join(' · '))}</div>`}</td><td><button class="btn sm p" data-acc="${u.id}" ${u.onboarding.complete ? '' : 'disabled title="Finish onboarding first"'}>Approve</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nobody is waiting.</div>'}</div>
-      <div class="panel"><h2>Everyone</h2><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Two-step</th><th>Last sign-in</th><th></th></tr></thead><tbody>${rows.map((u) => `<tr><td data-l="Name">${esc(u.full_name)}<div class="hint">${esc(u.email || fmtPh(u.phone) || '')}</div></td><td data-l="Role">${esc(roleName(u))}${u.extra_perms.length ? `<div class="hint">+ ${esc(u.extra_perms.join(', '))}</div>` : ''}</td><td data-l="Status">${pill(u.status)}</td><td data-l="Two-step">${u.passkeys ? `🔐 ${u.passkeys} passkey${u.passkeys > 1 ? 's' : ''}` : ''}${u.totp_enabled ? `${u.passkeys ? ' · ' : ''}app` : ''}${!u.passkeys && !u.totp_enabled ? '—' : ''}${u.failed_7d ? ` <span class="pill bad">${u.failed_7d} failed</span>` : ''}</td><td data-l="Last sign-in">${u.last_event ? fmtT(u.last_event.at) + `<div class="hint">${esc(u.last_event.device || '')}</div>` : 'Never'}</td><td style="white-space:nowrap">${u.is_ceo || u.id === U().id ? '' : `<button class="btn sm" data-acc="${u.id}">Access</button> <button class="btn sm" data-mfa="${u.id}">Reset authenticator</button>`}</td></tr>`).join('')}</tbody></table></div></div>`;
+      <div class="panel"><h2>Everyone</h2><div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Second step</th><th>Last sign-in</th><th></th></tr></thead><tbody>${rows.map((u) => `<tr><td data-l="Name">${esc(u.full_name)}<div class="hint">${esc(u.email || fmtPh(u.phone) || '')}</div></td><td data-l="Role">${esc(roleName(u))}${u.extra_perms.length ? `<div class="hint">+ ${esc(u.extra_perms.join(', '))}</div>` : ''}</td><td data-l="Status">${pill(u.status)}</td><td data-l="Second step">${u.totp_enabled ? 'app' : 'code'}${u.failed_7d ? ` <span class="pill bad">${u.failed_7d} failed</span>` : ''}</td><td data-l="Last sign-in">${u.last_event ? fmtT(u.last_event.at) + `<div class="hint">${esc(u.last_event.device || '')}</div>` : 'Never'}</td><td style="white-space:nowrap">${u.is_ceo || u.id === U().id ? '' : `<button class="btn sm" data-acc="${u.id}">Access</button> <button class="btn sm" data-mfa="${u.id}">Reset authenticator</button>`}</td></tr>`).join('')}</tbody></table></div></div>`;
     $$('[data-acc]', v).forEach((b) => (b.onclick = () => accessForm(rows.find((u) => u.id === Number(b.dataset.acc)))));
-    $$('[data-mfa]', v).forEach((b) => (b.onclick = async () => { if (!confirm('Reset this person\'s two-step sign-in (authenticator app and passkeys)? Confirm their identity first.')) return; try { await api('POST', `/api/office/staff/${b.dataset.mfa}/reset-mfa`, {}); toast('Reset: they set it up again at next sign-in'); } catch (e) { toast(e.message); } }));
+    $$('[data-mfa]', v).forEach((b) => (b.onclick = async () => { if (!confirm('Reset this person\'s two-step sign-in? Confirm their identity first.')) return; try { await api('POST', `/api/office/staff/${b.dataset.mfa}/reset-mfa`, {}); toast('Reset: they set it up again at next sign-in'); } catch (e) { toast(e.message); } }));
   };
   function accessForm(u) {
     const extras = new Set(u.extra_perms || []), roleKey = u.role || u.role_requested || 'loan_officer';
@@ -385,7 +357,7 @@
   // ---------------------------------------------------------------- sign-in log
   VIEWS.security = async (v) => {
     const rows = await api('GET', '/api/office/access-log');
-    const NAMES = { passkey_signin: 'Signed in with fingerprint / face', passkey_added: 'Added a passkey', passkey_failed: 'Passkey not accepted', signin: 'Signed in (step 1)', mfa_verified: 'Authenticator code OK', mfa_enrolled: 'Set up authenticator', mfa_failed: 'Wrong authenticator code', password_failed: 'Wrong password', signout: 'Signed out', signout_all: 'Signed out on all devices', idle_timeout: 'Signed out (no activity)', password_reset: 'Password reset', customer_signup: 'New customer account' };
+    const NAMES = { signin: 'Signed in', mfa_verified: 'Confirmed with a code', mfa_enrolled: 'Set up authenticator', mfa_failed: 'Wrong authenticator code', password_failed: 'Wrong password', signout: 'Signed out', signout_all: 'Signed out on all devices', idle_timeout: 'Signed out (no activity)', password_reset: 'Password reset', customer_signup: 'New customer account' };
     v.innerHTML = `<h1>Sign-in log</h1><p class="sub">Every sign-in, wrong code and sign-out. This log cannot be edited or deleted.</p><div class="scroll"><table class="stack"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Device</th><th>IP</th></tr></thead><tbody>${rows.map((e) => `<tr><td data-l="When">${fmtT(e.at)}</td><td data-l="Who">${esc(e.full_name || '—')}</td><td data-l="What">${/failed/.test(e.event) ? '<span class="pill bad">!</span> ' : ''}${esc(NAMES[e.event] || e.event)}${e.detail ? `<div class="hint">${esc(e.detail)}</div>` : ''}</td><td data-l="Device">${esc(e.device)}</td><td data-l="IP">${esc(e.ip)}</td></tr>`).join('')}</tbody></table></div>`;
   };
 
@@ -395,7 +367,7 @@
     v.innerHTML = `<h1>Settings</h1>
       <div class="panel"><h2>Company and customer help</h2><div class="form">${[['name', 'Company name'], ['project', 'Project name'], ['address', 'Address'], ['help_phone', 'Customer assistance number'], ['whatsapp', 'WhatsApp number'], ['help_email', 'Help e-mail'], ['help_hours', 'Opening hours'], ['mobile_money', 'Mobile money pay numbers (Lipa namba)'], ['bank', 'Bank account for repayments']].map(([k, l]) => `<div><label for="s-${k}">${l}</label><input id="s-${k}" value="${esc(c[k] || '')}"></div>`).join('')}</div></div>
       <div class="panel"><h2>Security</h2><div class="form">
-        <label class="chk full"><input type="checkbox" id="s-mfa" ${sec.require_mfa ? 'checked' : ''} ${U().is_ceo ? '' : 'disabled'}> <span>Require two-step sign-in (passkey or authenticator code) for all staff, including the CEO. Strongly recommended.</span></label>
+        <label class="chk full"><input type="checkbox" id="s-mfa" ${sec.require_mfa ? 'checked' : ''} ${U().is_ceo ? '' : 'disabled'}> <span>Confirm every staff sign-in with a one-time code sent to their phone or e-mail (a password or Google sign-in is followed by a code). For all staff, including the CEO. Strongly recommended.</span></label>
         <label class="chk full"><input type="checkbox" id="s-onb" ${sec.require_onboarding ? 'checked' : ''} ${U().is_ceo ? '' : 'disabled'}> <span>New staff can be activated only after onboarding is complete.</span></label>
         <div><label for="s-si">Sign staff out after no activity (minutes)</label><input id="s-si" inputmode="numeric" value="${sec.staff_idle_minutes}"></div><div><label for="s-ci">Sign customers out after no activity (minutes)</label><input id="s-ci" inputmode="numeric" value="${sec.customer_idle_minutes}"></div>
         <div><label for="s-hs">Staff working hours start (blank = any time)</label><input id="s-hs" type="time" value="${esc(sec.staff_hours_start)}"></div><div><label for="s-he">Working hours end</label><input id="s-he" type="time" value="${esc(sec.staff_hours_end)}"></div></div></div>
@@ -439,9 +411,8 @@
     const u = U(), staff = await api('GET', '/api/office/staff');
     const waiting = staff.filter((x) => x.status === 'pending');
     v.innerHTML = `<h1>Admin portal</h1><p class="sub">Your sign-in, signing out, and creating accounts for new staff and customers.</p>
-      <div class="panel"><h2>Signed in</h2><div class="dl"><div><span>Name</span>${esc(u.full_name)}</div><div><span>Login</span>${esc(u.email || fmtPh(u.phone))}</div><div><span>Role</span>${esc(roleName(u))}</div><div><span>Two-step sign-in</span>${u.mfa_ok ? '✓ verified this session' : 'not verified'}</div><div><span>Auto sign-out</span>after ${K.session.idle_minutes} min without activity</div></div>
+      <div class="panel"><h2>Signed in</h2><div class="dl"><div><span>Name</span>${esc(u.full_name)}</div><div><span>Login</span>${esc(u.email || fmtPh(u.phone))}</div><div><span>Role</span>${esc(roleName(u))}</div><div><span>Sign-in</span>${u.mfa_ok ? '✓ confirmed with a one-time code' : 'not confirmed'}</div><div><span>Auto sign-out</span>after ${K.session.idle_minutes} min without activity</div></div>
         <div class="acts"><button class="btn" id="ad-out">Sign out</button><button class="btn d" id="ad-all">Sign out on all devices</button></div><p class="hint">Use <b>Sign out on all devices</b> after a lost or stolen phone: every other session and remembered device is closed at once.</p></div>
-      <div class="panel" id="pk-panel"><h2>Fingerprint / face sign-in (passkeys)</h2><p class="hint">Loading…</p></div>
       <div class="panel"><h2>Create a staff account</h2><p class="hint" style="margin-top:-6px">The person signs in with a code sent to this e-mail or phone, then waits until HR completes their onboarding and you approve.</p>
         <div class="form"><div><label for="iv-n">Full name</label><input id="iv-n" autocomplete="off"></div><div><label for="iv-r">Position</label><select id="iv-r">${Object.entries(ROLE_NAMES).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
         <div><label for="iv-e">E-mail (or Gmail)</label><input id="iv-e" type="email" autocomplete="off"></div><div><label for="iv-p">Phone</label><input id="iv-p" inputmode="tel" placeholder="07XX XXX XXX"></div>
@@ -452,19 +423,7 @@
       <div class="panel"><h2>Admin shortcuts</h2><div class="acts">${NAV.filter((n) => navOk(n) && !['adminportal', 'me'].includes(n[0])).map(([k, l]) => `<a class="btn" href="#/${k}">${l}</a>`).join('')}</div></div>`;
     $('#ad-out').onclick = async () => { await K.signOut(); location.hash = '#/admin'; route(); };
     $('#ad-all').onclick = async () => { if (!confirm('Sign out on every phone and computer?')) return; await K.signOut(true); location.hash = '#/admin'; route(); };
-    const pkPanel = async () => {
-      const el = $('#pk-panel'); if (!el) return;
-      const d = await api('GET', '/api/auth/passkeys');
-      el.innerHTML = `<h2>Fingerprint / face sign-in (passkeys)</h2><p class="hint" style="margin-top:-6px">Sign in with one tap using your phone's or computer's own fingerprint, face or screen PIN. Free – nothing to install. Add one on each device you use.</p>
-        ${d.passkeys.length ? `<div class="scroll"><table class="stack"><tbody>${d.passkeys.map((p) => `<tr><td data-l="Device">🔐 ${esc(p.name)}</td><td data-l="Added">${fmtD(p.created_at)}</td><td data-l="Last used">${p.last_used_at ? fmtT(p.last_used_at) : '—'}</td><td><button class="btn sm d" data-rmpk="${p.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="note">No passkey yet.</p>'}
-        <p class="hint">Remembered devices (no second step for 30 days): <b>${d.remembered}</b>${d.this_device_remembered ? ' · this device is remembered' : ''}</p>
-        <div class="acts">${K.passkeySupported() ? '<button class="btn p" id="pk-new">Add a passkey on this device</button>' : '<span class="hint">This browser does not support passkeys.</span>'}${d.remembered ? '<button class="btn" id="pk-forget">Forget all remembered devices</button>' : ''}</div><p class="note warn" id="pk-pm" hidden></p>`;
-      const m = (t) => { $('#pk-pm').textContent = t; $('#pk-pm').hidden = !t; };
-      if ($('#pk-new')) $('#pk-new').onclick = async () => { try { await K.passkeyAdd(false); toast('Passkey added'); await K.loadSession(); pkPanel(); } catch (e) { m(e.message); } };
-      if ($('#pk-forget')) $('#pk-forget').onclick = async () => { if (!confirm('Every device will ask for the second step again at next sign-in. Continue?')) return; try { await api('POST', '/api/auth/forget-devices', {}); pkPanel(); } catch (e) { m(e.message); } };
-      $$('[data-rmpk]', el).forEach((b) => (b.onclick = async () => { if (!confirm('Remove this passkey? That device will no longer sign in with fingerprint.')) return; try { await api('DELETE', '/api/auth/passkeys/' + b.dataset.rmpk); await K.loadSession(); pkPanel(); } catch (e) { m(e.message); } }));
-    };
-    pkPanel().catch(() => {});
+
     $('#iv-go').onclick = async () => { const m = $('#iv-m'); try { await api('POST', '/api/office/staff/invite', { full_name: $('#iv-n').value, role: $('#iv-r').value, email: $('#iv-e').value, phone: $('#iv-p').value, admin: $('#iv-a').checked });
       const txt = `Habari ${$('#iv-n').value},\nUmefunguliwa akaunti ya mfanyakazi wa ${INFO.company.project}. Ingia hapa: ${location.origin}/staff\nTumia ${$('#iv-e').value || $('#iv-p').value} kupokea namba ya siri. Kisha leta nyaraka zako kwa HR.`;
       m.className = 'note ok'; m.innerHTML = `Account created. Send them this message:<textarea readonly rows="4" style="margin-top:8px">${esc(txt)}</textarea>${$('#iv-p').value ? `<a class="btn wa sm" href="${esc(K.waUrl($('#iv-p').value.replace(/^0/, '255'), txt))}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ''}`; m.hidden = false; } catch (e) { m.className = 'note warn'; m.textContent = e.message; m.hidden = false; } };

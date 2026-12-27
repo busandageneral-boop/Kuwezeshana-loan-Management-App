@@ -36,7 +36,7 @@ async function sendEmail(to, subject, text) {
 }
 
 async function sendCode(channel, target, code, purpose) {
-  const what = { customer: 'kuingia / kufungua akaunti', staff_login: 'kuingia (wafanyakazi)', staff_signup: 'kufungua akaunti ya mfanyakazi', verify_phone: 'kuthibitisha simu', reset: 'kubadilisha neno la siri' }[purpose] || 'uthibitisho';
+  const what = { customer: 'kuingia / kufungua akaunti', staff_login: 'kuingia (wafanyakazi)', step: 'kuthibitisha kuingia', staff_signup: 'kufungua akaunti ya mfanyakazi', verify_phone: 'kuthibitisha simu', reset: 'kubadilisha neno la siri' }[purpose] || 'uthibitisho';
   const text = `KUWEZESHANA: namba yako ya siri ya ${what} ni ${code}. Inaisha baada ya dakika 10. Usimpe mtu yeyote. / Your code is ${code}.`;
   return channel === 'sms' ? sendSms(target, text) : sendEmail(target, `KUWEZESHANA code: ${code}`, text);
 }

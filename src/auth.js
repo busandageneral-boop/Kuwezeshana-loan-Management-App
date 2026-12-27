@@ -109,7 +109,7 @@ async function requireStaff(req, res, next) {
   const u = req.user;
   if (u.kind !== 'staff') return next(forbidden('This page is for staff'));
   if (u.status !== 'active') return next(forbidden(u.status === 'pending' ? 'Your account is waiting for onboarding and CEO approval' : 'Your account is deactivated'));
-  if ((await getSetting('security')).require_mfa && !req.session.mfa_ok) return next(new HttpError(401, 'Finish two-step sign-in first (passkey or authenticator code)'));
+  if ((await getSetting('security')).require_mfa && !req.session.mfa_ok) return next(new HttpError(401, 'Enter the code we sent to your phone or e-mail first'));
   if (!(await withinHours(u))) return next(forbidden('Staff access is closed outside working hours'));
   req.perms = await permsOf(u);
   next();

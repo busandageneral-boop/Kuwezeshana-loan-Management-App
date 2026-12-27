@@ -56,11 +56,10 @@ test('public info, calculator and security headers', async () => {
   const i = await anon.get('/api/public/info'); assert.equal(i.data.company.help_phone, '+255612725935'); assert.ok(i.data.products.length >= 4);
 });
 
-test('CEO registers with the CEO e-mail and must set up the authenticator', async () => {
+test('CEO registers with the CEO e-mail: the one-time code is the whole sign-in', async () => {
   const u = await codeLogin(ceo, 'email', 'ceo@busanda.co.tz', 'staff_signup', { full_name: 'Amina Busanda', role_requested: 'manager', admin_request: true });
   assert.ok(u.is_ceo, 'first account with CEO_EMAIL becomes CEO'); assert.equal(u.status, 'active');
-  const before = await ceo.get('/api/office/dashboard'); assert.equal(before.status, 401, 'no back office before the authenticator code');
-  await mfa(ceo);
+  assert.equal((await ceo.get('/api/auth/session')).data.user.mfa_ok, true, 'no extra step after the code');
   const d = await ceo.get('/api/office/dashboard'); assert.equal(d.status, 200); assert.equal(d.data.scope, 'company');
 });
 
@@ -123,7 +122,15 @@ test('staff sign up stays pending until onboarding is complete and the CEO appro
   for (const t of ['photo', 'idcopy', 'contract', 'fingerprint']) { const up = await ceo.post(`/api/office/employees/${e.data.id}/documents`, file(t)); assert.equal(up.status, 200, t + ' ' + JSON.stringify(up.data)); }
   const mine = await cash.get('/api/auth/my-onboarding'); assert.equal(mine.data.complete, true);
   const ok = await ceo.post(`/api/office/staff/${n.id}/access`, { role: 'cashier', status: 'active', extra_perms: [] }); assert.equal(ok.status, 200, JSON.stringify(ok.data));
-  // cashier signs in with the password, then the authenticator
+  // a password alone is not enough: a one-time code to the person's own phone follows
+  const c3 = client(); assert.equal((await c3.post('/api/auth/password', { identifier: '0716000777', password: 'Mikopo2026safe' })).status, 200);
+  const s3 = await c3.get('/api/auth/session'); assert.equal(s3.data.user.mfa_ok, false); assert.equal(s3.data.user.code_to[0].channel, 'sms');
+  assert.equal((await c3.get('/api/office/dashboard')).status, 401, 'no back office after a password only');
+  const sent = await c3.post('/api/auth/step/send', {}); assert.equal(sent.status, 200, JSON.stringify(sent.data)); assert.match(sent.data.masked, /•••/);
+  assert.equal((await c3.post('/api/auth/step/verify', { code: '000000' === sent.data.dev_code ? '111111' : '000000' })).status, 400, 'wrong code refused');
+  assert.equal((await c3.post('/api/auth/step/verify', { code: sent.data.dev_code })).status, 200);
+  assert.equal((await c3.get('/api/office/dashboard')).status, 200, 'back office opens after the code');
+  // cashier signs in with the password, then the (optional) authenticator app
   const c2 = client(); const lg = await c2.post('/api/auth/password', { identifier: '0716000777', password: 'Mikopo2026safe' }); assert.equal(lg.status, 200);
   await c2.get('/api/auth/session'); secretCash = await mfa(c2);
   assert.equal((await c2.get('/api/office/borrowers')).data.length, 0, 'a cashier sees no borrower list');
