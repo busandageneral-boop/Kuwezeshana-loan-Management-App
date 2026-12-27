@@ -1,0 +1,11 @@
+node_modules/
+data/
+.env
+*.db
+*.db-wal
+*.db-shm
+.vercel/
+.env.local
+.env*.local
+npm-debug.log*
+.DS_Store

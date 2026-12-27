@@ -1,0 +1,11 @@
+# Not needed on Vercel
+test/
+data/
+scripts/
+Dockerfile
+.dockerignore
+ecosystem.config.js
+*.db
+*.db-wal
+*.db-shm
+.env

@@ -1,0 +1,36 @@
+{
+  "name": "kuwezeshana",
+  "version": "2.3.0",
+  "description": "KUWEZESHANA microfinance system (lending, collection, CRM, GPS visits, expenses, profit & loss, HR & payroll) – Busanda General Company Limited. Website (customer portal + staff portal) and backend in one Node.js app.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "backup": "node scripts/backup.js",
+    "make-secret": "node -e \"console.log(require('crypto').randomBytes(48).toString('base64url'))\"",
+    "reset-ceo-mfa": "node scripts/reset-ceo-mfa.js",
+    "test:libsql": "KW_TEST_LIBSQL=1 node --test",
+    "test:all": "npm test && npm run test:libsql"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@vercel/blob": "^3.0.1",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.5",
+    "google-auth-library": "^11.3.4",
+    "helmet": "^8.3.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.3",
+    "qrcode": "^1.5.4"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "^13.2.0"
+  }
+}
