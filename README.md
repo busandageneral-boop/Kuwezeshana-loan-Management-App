@@ -76,7 +76,7 @@ Vercel runs the app as one function and serves the pages from its CDN. It has no
 2. In the project, open **Storage**:
    - **Turso** (Vercel Marketplace): create a database and connect it to the project. This adds `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
    - **Blob**: create a store with access **Private** and connect it to the project. This adds `BLOB_STORE_ID`. Uploaded NIDA photos and contracts must stay private.
-3. **Settings → Environment Variables** (Production): `NODE_ENV=production`, `SECRET_KEY` (run `npm run make-secret` on any computer, or any 48 random characters), `CEO_EMAIL`, `CRON_SECRET` (16+ random characters), `TRUST_PROXY=1`, and your SMS and e-mail keys.
+3. **Settings → Environment Variables** (Production): `NODE_ENV=production`, `SECRET_KEY` (run `npm run make-secret` on any computer, or any 48 random characters), `CEO_EMAIL` and/or `CEO_PHONE` (the CEO can then register by e-mail or by SMS), `CRON_SECRET` (16+ random characters), `TRUST_PROXY=1`, and your SMS and e-mail keys.
 4. **Settings → Functions → Region**: choose the region closest to where the Turso database lives. Every page makes several database calls, so the two should be close.
 5. **Deployments → Redeploy**. Then open `https://your-project.vercel.app/staff#/admin-register` and register with the CEO e-mail. Add your own domain under **Settings → Domains**.
 

@@ -113,6 +113,7 @@ r.post('/password', wrap(async (req, res) => {
   }
   if (u.status === 'inactive') throw forbidden('Your account is deactivated. Contact the CEO.');
   await db.prepare('UPDATE users SET failed_logins = 0, locked_until = 0 WHERE id = ?').run(u.id);
+  if (await A.maybeMakeCeo(u.id)) Object.assign(u, await db.prepare('SELECT * FROM users WHERE id = ?').get(u.id));
   const csrf = await A.createSession(res, req, u);
   await A.logEvent(u.id, 'signin', req, 'password');
   res.json({ ok: true, csrf, user: await publicUser(u, { mfa_ok: 0 }) });

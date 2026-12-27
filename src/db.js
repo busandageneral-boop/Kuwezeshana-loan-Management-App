@@ -414,6 +414,8 @@ async function setup() {
     await p.run('Mkopo wa Mshahara (salary)', 5, 'reducing', 'monthly', 6, 2, 3, 200000, 5000000);
     await p.run('Mkopo Binafsi (individual)', 8, 'flat', 'monthly', 6, 2, 5, 100000, 5000000);
   })();
+  const ceo = await db.prepare('SELECT COUNT(*) n FROM users WHERE is_ceo = 1').get();
+  console.log(`[setup] CEO account: ${ceo.n ? 'registered' : 'not registered yet'} · CEO_EMAIL ${process.env.CEO_EMAIL ? 'set' : 'missing'} · CEO_PHONE ${process.env.CEO_PHONE ? 'set' : 'missing'}`);
 }
 // If setup fails (database briefly unreachable, a race), the next request tries again instead of the
 // server staying broken until it is restarted.

@@ -2,7 +2,7 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { db, now, getSetting, audit } = require('./db');
-const { HttpError, forbidden, device } = require('./util');
+const { HttpError, forbidden, device, normPhone, normEmail } = require('./util');
 
 const PEPPER = process.env.SECRET_KEY || '';
 if (!PEPPER || PEPPER.length < 32) {
@@ -174,14 +174,22 @@ async function verifyGoogle(credential) {
 
 // ------------------------------------------------------------------ CEO
 /** The first staff account whose e-mail equals CEO_EMAIL becomes the CEO (only if there is no CEO yet). */
+/** The CEO is recognised by CEO_EMAIL (a verified e-mail) or CEO_PHONE (a verified phone), whichever they
+ *  registered with. Only while no CEO exists yet: after that, the CEO manages everyone else. */
+function isCeoIdentity(u) {
+  const ceoEmail = normEmail(process.env.CEO_EMAIL || '');
+  const ceoPhone = normPhone(process.env.CEO_PHONE || '');
+  return (ceoEmail && u.email && u.email === ceoEmail && !!u.email_verified) || (ceoPhone && u.phone && u.phone === ceoPhone && !!u.phone_verified);
+}
 async function maybeMakeCeo(userId) {
-  const ceoEmail = String(process.env.CEO_EMAIL || '').toLowerCase();
   const u = await db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
-  if (!ceoEmail || !u || u.kind !== 'staff' || u.email !== ceoEmail || !u.email_verified) return false;
-  if (await db.prepare('SELECT 1 FROM users WHERE is_ceo = 1').get()) return false;
-  await db.prepare("UPDATE users SET is_ceo = 1, status = 'active', role = NULL WHERE id = ?").run(userId);
-  await audit(userId, 'CEO account created', u.email);
-  return true;
+  if (!u || u.kind !== 'staff' || u.is_ceo || !isCeoIdentity(u)) return false;
+  return db.transaction(async () => {
+    if (await db.prepare('SELECT 1 FROM users WHERE is_ceo = 1').get()) return false;
+    await db.prepare("UPDATE users SET is_ceo = 1, status = 'active', role = NULL WHERE id = ?").run(userId);
+    await audit(userId, 'CEO account created', u.email || u.phone);
+    return true;
+  })();
 }
 
 module.exports = { createSession, endSession, endAllSessions, loadSession, csrfGuard, logEvent, permsOf, can, withinHours, requireCustomer, requireStaff, need,
