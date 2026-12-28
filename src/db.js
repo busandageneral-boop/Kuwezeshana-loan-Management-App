@@ -421,9 +421,33 @@ async function setup() {
     await p.run('Mkopo wa Mshahara (salary)', 5, 'reducing', 'monthly', 6, 2, 3, 200000, 5000000);
     await p.run('Mkopo Binafsi (individual)', 8, 'flat', 'monthly', 6, 2, 5, 100000, 5000000);
   })();
+  await ensureCeo();
   const ceo = await db.prepare('SELECT COUNT(*) n FROM users WHERE is_ceo = 1').get();
   console.log(`[setup] CEO account: ${ceo.n ? 'registered' : 'not registered yet'} · CEO_EMAIL ${process.env.CEO_EMAIL ? 'set' : 'missing'} · CEO_PHONE ${process.env.CEO_PHONE ? 'set' : 'missing'}`);
 }
+/** Creates the CEO account automatically from CEO_EMAIL / CEO_PHONE (set by the owner on the server), if none exists.
+ *  An existing staff account with that e-mail or phone (e.g. a half-finished registration) is promoted instead.
+ *  The CEO then signs in with a one-time code sent to that e-mail or phone. */
+async function ensureCeo() {
+  if (await db.prepare('SELECT 1 FROM users WHERE is_ceo = 1').get()) return;
+  const { normPhone, normEmail } = require('./util');
+  const email = normEmail(process.env.CEO_EMAIL || '') || null;
+  const phone = normPhone(process.env.CEO_PHONE || '') || null;
+  if (!email && !phone) return;
+  await db.transaction(async () => {
+    if (await db.prepare('SELECT 1 FROM users WHERE is_ceo = 1').get()) return;
+    // a customer account can't share the CEO's contact; only use what is free or already the CEO's own staff account
+    const owner = async (col, v) => (v ? db.prepare(`SELECT id, kind FROM users WHERE ${col} = ?`).get(v) : null);
+    const byEmail = await owner('email', email), byPhone = await owner('phone', phone);
+    const staff = [byEmail, byPhone].find((x) => x && x.kind === 'staff');
+    const id = staff ? staff.id : (await db.prepare("INSERT INTO users (kind, full_name, status, created_at) VALUES ('staff', 'CEO', 'active', ?)").run(now())).lastInsertRowid;
+    if (email && (!byEmail || byEmail.id === id)) await db.prepare('UPDATE users SET email = ?, email_verified = 1 WHERE id = ?').run(email, id);
+    if (phone && (!byPhone || byPhone.id === id)) await db.prepare('UPDATE users SET phone = ?, phone_verified = 1 WHERE id = ?').run(phone, id);
+    await db.prepare("UPDATE users SET is_ceo = 1, status = 'active', role = NULL, full_name = COALESCE(NULLIF(full_name, ''), 'CEO') WHERE id = ?").run(id);
+    await audit(id, 'CEO account created automatically', [email, phone].filter(Boolean).join(' / '));
+  })();
+}
+
 // If setup fails (database briefly unreachable, a race), the next request tries again instead of the
 // server staying broken until it is restarted.
 let setupRun = null;
@@ -478,4 +502,4 @@ async function verifyAudit() {
   return { ok: true, checked: n };
 }
 
-module.exports = { db, ready, ensureReady, now, getSetting, setSetting, nextNo, pad, audit, verifyAudit, PERMS, CEO_ONLY, DATA_DIR, ON_VERCEL, TURSO_URL };
+module.exports = { ensureCeo, db, ready, ensureReady, now, getSetting, setSetting, nextNo, pad, audit, verifyAudit, PERMS, CEO_ONLY, DATA_DIR, ON_VERCEL, TURSO_URL };

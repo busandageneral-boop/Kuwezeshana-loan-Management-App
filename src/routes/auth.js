@@ -62,7 +62,8 @@ r.post('/code', wrap(async (req, res) => {
   let meta = null;
   if (purpose === 'customer' && u && u.kind === 'staff') throw bad('This phone or e-mail belongs to a staff account. Use the staff portal.');
   if (purpose === 'staff_signup') {
-    if (u) throw bad(u.kind === 'staff' ? 'An account with this phone or e-mail already exists. Sign in instead.' : 'This phone or e-mail is used by a customer account. Use another one for staff work.');
+    // The CEO's account is created automatically; if the CEO "registers" anyway, this simply signs them in.
+    if (u && !u.is_ceo) throw bad(u.kind === 'staff' ? 'An account with this phone or e-mail already exists. Sign in instead.' : 'This phone or e-mail is used by a customer account. Use another one for staff work.');
     meta = await staffMeta({ ...req.body, email: channel === 'email' ? t : '' });
     if (channel === 'sms') meta.phone = t;
   }
@@ -87,12 +88,21 @@ r.post('/verify', wrap(async (req, res) => {
     else await db.prepare(`UPDATE users SET ${vcol} = 1 WHERE id = ?`).run(u.id);
     if (u.status !== 'active') throw forbidden('This account is closed. Contact customer service.');
   } else if (purpose === 'staff_signup') {
+    if (u && u.is_ceo) {
+      // CEO registering on the auto-created account: keep the name, phone and password they entered, then sign in
+      if (meta.full_name && (!u.full_name || u.full_name === 'CEO')) await db.prepare('UPDATE users SET full_name = ? WHERE id = ?').run(meta.full_name, u.id);
+      if (meta.password_hash && !u.password_hash) await db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(meta.password_hash, u.id);
+      if (meta.phone && !u.phone && !(await db.prepare('SELECT 1 FROM users WHERE phone = ?').get(meta.phone))) await db.prepare('UPDATE users SET phone = ? WHERE id = ?').run(meta.phone, u.id);
+      await db.prepare(`UPDATE users SET ${vcol} = 1 WHERE id = ?`).run(u.id);
+      u = await db.prepare('SELECT * FROM users WHERE id = ?').get(u.id);
+    } else {
     if (u) throw bad('An account with this phone or e-mail already exists. Sign in instead.');
     const id = (await db.prepare(`INSERT INTO users (kind, ${col}, ${vcol}, full_name, phone, phone_verified, status, role_requested, admin_request, password_hash, created_at)
       VALUES ('staff', ?, 1, ?, ?, ?, 'pending', ?, ?, ?, ?)`).run(t, meta.full_name, channel === 'sms' ? t : meta.phone || null, channel === 'sms' ? 1 : 0, meta.role_requested, meta.admin_request ? 1 : 0, meta.password_hash || null, now())).lastInsertRowid;
     u = await db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     if (!await A.maybeMakeCeo(u.id)) await audit(u.id, meta.admin_request ? 'Administrator account requested' : 'Staff account requested', `${meta.full_name} ${t} – ${meta.role_requested}`);
     u = await db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    }
   } else {
     if (!u || u.kind !== 'staff') throw bad('No staff account with these details');
     await db.prepare(`UPDATE users SET ${vcol} = 1 WHERE id = ?`).run(u.id);
