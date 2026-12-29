@@ -2,7 +2,6 @@
 'use strict';
 (() => {
   const { $, $$, esc, tzs, fmtD, fmtT, fmtPh, toast, modal, closeModal, api } = K;
-  try { if (!localStorage.getItem('kw_lang')) K.setLang('en'); } catch { /* ignore */ }
   let INFO = { company: {}, products: [] }, META = null, VIEW = 'dashboard', PARAM = null;
   const U = () => K.session.user;
   const can = (p) => { const s = U()?.perms || []; return s.includes('*') || s.includes(p); };
@@ -10,14 +9,14 @@
   const ROLE_NAMES = { manager: 'Manager', loan_officer: 'Loan officer', cashier: 'Cashier', collector: 'Debt collector', marketing: 'Marketing officer', accountant: 'Accountant' };
   const roleName = (u) => (u.is_ceo ? 'Chief Executive Officer' : (u.roles?.length ? u.roles : [u.role]).filter(Boolean).map((k) => ROLE_NAMES[k] || k).join(' + '));
   const pill = (s) => { const m = { pending: 'wait', approved: 'ok', active: 'ok', paid: 'ok', rejected: 'bad', defaulted: 'bad', written_off: 'mute', posted: 'ok', reversal_requested: 'wait', reversed: 'mute', inactive: 'mute', blacklisted: 'bad', onboarding: 'wait', suspended: 'bad', exited: 'mute' }; return `<span class="pill ${m[s] || 'mute'}">${esc(String(s).replace('_', ' '))}</span>`; };
-  const head = (sub) => { const c = INFO.company; return `<header class="top"><div class="in"><a class="brand" href="/" aria-label="${esc(c.project || 'KUWEZESHANA')} – home"><img class="brand-logo" src="/assets/icon.svg" alt="" width="44" height="44"><div><div class="co">${esc((c.name || '').toUpperCase())}</div><b class="pj">${esc(c.project || 'KUWEZESHANA')}</b><div class="tag">Loan Management System</div></div></a><nav><span style="opacity:.85">${esc(sub)}</span><a href="/" class="tosite">← ${K.lang === 'en' ? 'Back to website' : 'Rudi tovutini'}</a><button id="lang" type="button">${K.lang === 'en' ? 'Kiswahili' : 'English'}</button><button type="button" class="theme-btn" data-theme-toggle></button></nav></div></header>`; };
-  const bindLang = () => { $('#lang') && ($('#lang').onclick = () => { K.setLang(K.lang === 'en' ? 'sw' : 'en'); route(); }); };
+  const head = (sub) => { const c = INFO.company; return `<header class="top"><div class="in"><a class="brand" href="/" aria-label="${esc(c.project || 'KUWEZESHANA')} – home"><img class="brand-logo" src="/assets/icon.svg" alt="" width="44" height="44"><div><div class="co">${esc((c.name || '').toUpperCase())}</div><b class="pj">${esc(c.project || 'KUWEZESHANA')}</b><div class="tag">Loan Management System</div></div></a><nav><span style="opacity:.85">${esc(sub)}</span><a href="/" class="tosite">← ${K.lang === 'en' ? 'Back to website' : 'Rudi tovutini'}</a><button id="lang" type="button">${K.lang === 'en' ? 'Kiswahili' : 'English'}</button><button type="button" class="theme-btn" data-theme-toggle></button><button type="button" data-install-app hidden></button></nav></div></header>`; };
+  const bindLang = () => { $('#lang') && ($('#lang').onclick = () => { K.setLang(K.lang === 'en' ? 'sw' : 'en'); location.reload(); }); };
   const T = K.T;
 
   // ================================================================== sign-in portal
   function card(title, sub, body, { admin } = {}) {
     const c = INFO.company;
-    return `${head(admin ? 'Admin portal' : 'Staff portal')}<div class="wrap"><div class="narrow"><div class="portal-card"><div class="ph"><img class="ph-logo" src="/assets/icon.svg" alt="" width="44" height="44"><div class="co">${esc((c.name || '').toUpperCase())}</div><div class="pj">${esc(c.project)}</div><div>${admin ? T('Lango la msimamizi', 'Admin portal') + ' · Msimamizi' : T('Lango la wafanyakazi', 'Staff portal') + ' · Lango la wafanyakazi'}</div></div>
+    return `${head(admin ? 'Admin portal' : 'Staff portal')}<div class="wrap"><div class="narrow"><div class="portal-card"><div class="ph"><img class="ph-logo" src="/assets/icon.svg" alt="" width="44" height="44"><div class="co">${esc((c.name || '').toUpperCase())}</div><div class="pj">${esc(c.project)}</div><div>${admin ? T('Lango la msimamizi', 'Admin portal') : T('Lango la wafanyakazi', 'Staff portal')}</div></div>
       <div class="pb"><h1 style="font-size:24px">${title}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}${body}</div></div>
       <p class="hint" style="text-align:center">${T('Wateja', 'Customers')}: <a href="/#/akaunti">${T('ingia hapa', 'sign in here')}</a> · ${T('Usimpe mtu yeyote neno la siri au namba ya siri, hata Mkurugenzi au IT.', 'Never share your password or codes, not even with the CEO or IT.')}</p></div></div>`;
   }

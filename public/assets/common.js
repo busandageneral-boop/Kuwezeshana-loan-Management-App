@@ -4,13 +4,18 @@ const K = (() => {
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const tzs = (n) => 'TZS ' + Math.round(Number(n) || 0).toLocaleString('en-US');
-  const fmtD = (d) => (d ? new Date(String(d).length === 10 ? d + 'T00:00:00' : d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
-  const fmtT = (t) => (t ? new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  const MON_SW = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ago', 'Sep', 'Okt', 'Nov', 'Des'];
+  const swMonths = (txt, d) => (LANG === 'en' ? txt : txt.replace(new Date(d).toLocaleDateString('en-GB', { month: 'short' }), MON_SW[new Date(d).getMonth()]));
+  const fmtD = (d) => { if (!d) return ''; const x = String(d).length === 10 ? d + 'T00:00:00' : d; return swMonths(new Date(x).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), x); };
+  const fmtT = (t) => (t ? swMonths(new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }), t) : '');
   const fmtPh = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 12 ? `+255 ${d.slice(3, 6)} ${d.slice(6, 9)} ${d.slice(9)}` : p || ''; };
   const waUrl = (n, t) => (n ? `https://wa.me/${String(n).replace(/\D/g, '')}${t ? '?text=' + encodeURIComponent(t) : ''}` : '');
   let LANG = 'sw'; try { LANG = localStorage.getItem('kw_lang') || document.documentElement.dataset.lang || 'sw'; } catch { /* ignore */ }
   const T = (sw, en) => (LANG === 'en' ? en : sw);
-  const setLang = (l) => { LANG = l; try { localStorage.setItem('kw_lang', l); } catch { /* ignore */ } };
+  const setLang = (l) => { LANG = l; document.documentElement.lang = l; document.documentElement.dataset.lang = l; try { localStorage.setItem('kw_lang', l); } catch { /* ignore */ } };
+  document.documentElement.lang = LANG; document.documentElement.dataset.lang = LANG;
+  /** Loan names are saved as 'Mkopo wa Biashara (business)': show only the part for the chosen language. */
+  const pname = (n) => { const m = String(n || '').match(/^(.*\S)\s*\(([^)]+)\)\s*$/); if (!m) return n || ''; return LANG === 'en' ? m[2].charAt(0).toUpperCase() + m[2].slice(1) + (/loan/i.test(m[2]) ? '' : ' loan') : m[1]; };
 
   function toast(msg) { $$('.toast').forEach((t) => t.remove()); const e = document.createElement('div'); e.className = 'toast'; e.setAttribute('role', 'status'); e.textContent = msg; document.body.appendChild(e); setTimeout(() => e.remove(), 4000); }
   function modal(html, { small } = {}) {
@@ -116,5 +121,5 @@ const K = (() => {
   }
   async function signOut(all) { try { await api('POST', all ? '/api/auth/logout-all' : '/api/auth/logout', {}); } catch { /* ignore */ } session = { user: null, csrf: null }; }
 
-  return { $, $$, esc, tzs, fmtD, fmtT, fmtPh, waUrl, T, setLang, get lang() { return LANG; }, toast, modal, closeModal, api, loadSession, get session() { return session; }, codeBox, idleWatch, signOut };
+  return { pname, $, $$, esc, tzs, fmtD, fmtT, fmtPh, waUrl, T, setLang, get lang() { return LANG; }, toast, modal, closeModal, api, loadSession, get session() { return session; }, codeBox, idleWatch, signOut };
 })();

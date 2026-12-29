@@ -1,1 +1,114 @@
-{"name": "Kuwezeshana Loan Management System", "short_name": "Kuwezeshana", "start_url": "/", "display": "standalone", "background_color": "#ffffff", "theme_color": "#0b3d6b", "icons": [{"src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml"}, {"src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}], "description": "Mikopo ya KUWEZESHANA – Busanda General Company Limited"}
+{
+ "id": "/",
+ "name": "Kuwezeshana Loan Management System",
+ "short_name": "Kuwezeshana",
+ "description": "Mikopo ya KUWEZESHANA – Busanda General Company Limited. Fungua akaunti, omba mkopo, lipa kwa Lipa Namba na fuatilia salio lako. Loans, repayments and back office in one app.",
+ "lang": "sw",
+ "dir": "ltr",
+ "start_url": "/?source=app",
+ "scope": "/",
+ "display": "standalone",
+ "display_override": [
+  "standalone",
+  "minimal-ui"
+ ],
+ "orientation": "any",
+ "background_color": "#0a1f38",
+ "theme_color": "#0b3d6b",
+ "categories": [
+  "finance",
+  "business",
+  "productivity"
+ ],
+ "icons": [
+  {
+   "src": "/assets/icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  },
+  {
+   "src": "/assets/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/assets/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "/assets/icon-maskable-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "/assets/icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "Akaunti yangu",
+   "short_name": "Akaunti",
+   "url": "/#/akaunti",
+   "icons": [
+    {
+     "src": "/assets/icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "Wafanyakazi",
+   "short_name": "Wafanyakazi",
+   "url": "/staff",
+   "icons": [
+    {
+     "src": "/assets/icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "Msimamizi",
+   "short_name": "Msimamizi",
+   "url": "/staff#/admin",
+   "icons": [
+    {
+     "src": "/assets/icon-192.png",
+     "sizes": "192x192"
+    }
+   ]
+  }
+ ],
+ "screenshots": [
+  {
+   "src": "/assets/screens/wide-home.png",
+   "sizes": "1280x800",
+   "type": "image/png",
+   "form_factor": "wide",
+   "label": "Ukurasa wa mwanzo na kikokotoo cha mkopo"
+  },
+  {
+   "src": "/assets/screens/phone-home.png",
+   "sizes": "540x1170",
+   "type": "image/png",
+   "form_factor": "narrow",
+   "label": "Kikokotoo cha mkopo kwenye simu"
+  },
+  {
+   "src": "/assets/screens/phone-pay.png",
+   "sizes": "540x1170",
+   "type": "image/png",
+   "form_factor": "narrow",
+   "label": "Lipa kwa Lipa Namba"
+  }
+ ],
+ "prefer_related_applications": false
+}

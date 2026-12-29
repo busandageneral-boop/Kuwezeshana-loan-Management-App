@@ -89,3 +89,17 @@ test('a customer reports a Lipa Namba payment; a cashier confirms it into a rece
   assert.deepEqual(mine.map((x) => x.status), ['rejected', 'confirmed']); assert.equal(mine[0].note, 'Not on the Airtel statement'); assert.equal(mine[1].receipt_no, ok.data.receipt_no);
   assert.equal((await cust.post('/api/customer/payment-claims', { loan_id: lid, provider: 'mpesa', amount: 20000, ref: 'QHX12ABC34' })).status, 400, 'already recorded');
 });
+
+test('installable app: manifest, service worker, offline page and Android app links', async () => {
+  const m = await fetch(base + '/manifest.webmanifest'); const man = await m.json();
+  assert.equal(man.id, '/'); assert.equal(man.display, 'standalone'); assert.ok(man.icons.some((i) => i.purpose === 'maskable'));
+  for (const s of [...man.icons, ...man.screenshots]) assert.equal((await fetch(base + s.src)).status, 200, s.src);
+  const sw = await fetch(base + '/sw.js'); assert.equal(sw.status, 200); assert.equal(sw.headers.get('cache-control'), 'no-cache');
+  assert.match(await sw.text(), /never cache account data/);
+  assert.equal((await fetch(base + '/offline.html')).status, 200);
+  assert.equal((await fetch(base + '/.well-known/assetlinks.json')).status, 404, 'not set up yet');
+  process.env.ANDROID_SHA256 = 'not-a-fingerprint, ' + Array(32).fill('AB').join(':');
+  const al = await (await fetch(base + '/.well-known/assetlinks.json')).json();
+  assert.equal(al[0].target.package_name, 'tz.co.busanda.kuwezeshana'); assert.deepEqual(al[0].target.sha256_cert_fingerprints, [Array(32).fill('AB').join(':')]);
+  delete process.env.ANDROID_SHA256;
+});

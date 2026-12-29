@@ -89,7 +89,17 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // Frontend
 const PUB = path.join(__dirname, 'public');
-app.use(express.static(PUB, { index: false, maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('.html')) res.setHeader('Cache-Control', 'no-store'); } }));
+// Android app (Play Store, Trusted Web Activity): proves the app and this website belong together.
+// Set ANDROID_PACKAGE and ANDROID_SHA256 (the app signing key fingerprint from Play Console; several allowed, comma-separated).
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  const fp = String(process.env.ANDROID_SHA256 || '').split(',').map((x) => x.trim().toUpperCase()).filter((x) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(x));
+  if (!fp.length) return res.status(404).json({ error: 'Android app not set up yet (ANDROID_SHA256)' });
+  res.set('Cache-Control', 'public, max-age=3600').json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: process.env.ANDROID_PACKAGE || 'tz.co.busanda.kuwezeshana', sha256_cert_fingerprints: fp } }]);
+});
+app.use(express.static(PUB, { index: false, maxAge: '1h', setHeaders: (res, p) => {
+  if (p.endsWith('.html')) res.setHeader('Cache-Control', 'no-store');
+  if (p.endsWith('sw.js') || p.endsWith('.webmanifest')) { res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Service-Worker-Allowed', '/'); }
+} }));
 app.get(['/staff', '/staff/*'], (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex, nofollow'); res.sendFile(path.join(PUB, 'staff.html')); });
 app.get('*', (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.sendFile(path.join(PUB, 'index.html')); });
 
