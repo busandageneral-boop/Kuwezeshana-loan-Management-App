@@ -37,7 +37,7 @@ async function publicUser(u, s) {
   const perms = [...(await A.permsOf(u))];
   return {
     id: u.id, kind: u.kind, full_name: u.full_name, email: u.email, phone: u.phone, phone_verified: !!u.phone_verified, status: u.status,
-    is_ceo: !!u.is_ceo, role: u.role, role_requested: u.role_requested, admin_request: !!u.admin_request, perms,
+    is_ceo: !!u.is_ceo, role: u.role, roles: A.rolesOf(u), role_requested: u.role_requested, admin_request: !!u.admin_request, perms,
     code_to: u.kind === 'staff' ? stepTargets(u).map((x) => ({ channel: x.channel, masked: x.masked })) : [],
     mfa_enabled: !!u.totp_enabled, mfa_ok: !!s?.mfa_ok, has_password: !!u.password_hash, within_hours: u.kind === 'staff' ? await A.withinHours(u) : true,
   };

@@ -69,6 +69,7 @@ async function housekeeping() {
   await recomputeAll();
   await db.prepare('DELETE FROM otps WHERE expires_at < ?').run(Date.now() - 864e5);
   await db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+  await require('./src/integrations').retryWebhooks(); // resend webhooks that failed
 }
 // Called by Vercel Schedules (vercel.json) with "Authorization: Bearer <CRON_SECRET>".
 app.get('/api/cron/daily', async (req, res) => {
@@ -77,11 +78,13 @@ app.get('/api/cron/daily', async (req, res) => {
   const t = Date.now(); await housekeeping();
   res.json({ ok: true, ms: Date.now() - t });
 });
+app.use('/mcp', require('./src/routes/mcp')); // MCP server for AI assistants (API keys)
 app.use('/api/public', require('./src/routes/public'));
 app.use('/api/auth', require('./src/routes/auth').router);
 app.use('/api/customer', require('./src/routes/customer'));
 app.use('/api/office', require('./src/routes/office'));
 app.use('/api/office', require('./src/routes/business'));
+app.use('/api/v1', require('./src/routes/api')); // REST API for other systems (API keys)
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // Frontend

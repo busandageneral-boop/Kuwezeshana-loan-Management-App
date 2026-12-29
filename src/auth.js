@@ -83,11 +83,15 @@ async function logEvent(userId, event, req, detail = '') {
 }
 
 // ------------------------------------------------------------------ permissions
+/** All role keys of a staff member: the main role first, then any others. */
+function rolesOf(u) { let more = []; try { more = JSON.parse(u.roles || '[]'); } catch {} return [...new Set([u.role, ...more].filter(Boolean))]; }
 async function permsOf(u) {
   if (!u || u.kind !== 'staff' || u.status !== 'active') return new Set();
   if (u.is_ceo) return new Set(['*']);
-  const r = u.role ? await db.prepare('SELECT perms FROM roles WHERE key = ?').get(u.role) : null;
-  return new Set([...(r ? JSON.parse(r.perms) : []), ...JSON.parse(u.extra_perms || '[]')]);
+  // A staff member can hold several roles: their permissions are everything those roles allow, plus any extras.
+  const keys = rolesOf(u), out = new Set(JSON.parse(u.extra_perms || '[]'));
+  for (const k of keys) { const r = await db.prepare('SELECT perms FROM roles WHERE key = ?').get(k); if (r) for (const p of JSON.parse(r.perms)) out.add(p); }
+  return out;
 }
 const can = async (u, p) => { const s = await permsOf(u); return s.has('*') || s.has(p); };
 
@@ -208,5 +212,5 @@ async function maybeMakeCeo(userId) {
   })();
 }
 
-module.exports = { createSession, endSession, endAllSessions, loadSession, csrfGuard, logEvent, permsOf, can, withinHours, requireCustomer, requireStaff, need,
+module.exports = { rolesOf, createSession, endSession, endAllSessions, loadSession, csrfGuard, logEvent, permsOf, can, withinHours, requireCustomer, requireStaff, need,
   issueOtp, checkOtp, passwordProblem, hashPassword, checkPassword, totpVerify, totpAt, newTotpSecret, seal, unseal, verifyGoogle, maybeMakeCeo, COOKIE, trustDevice, isTrustedDevice, forgetDevices, sha, rand };

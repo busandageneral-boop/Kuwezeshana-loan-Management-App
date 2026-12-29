@@ -145,6 +145,22 @@ Put Nginx or Caddy in front for HTTPS.
 - **CEO lost their phone**: sign in with a code to your e-mail and use *Sign out on all devices*. If you cannot, run `npm run reset-ceo-mfa` in the app folder (on Vercel: on your computer with the Turso settings in `.env`). (Staff: the CEO resets them in *Staff & approvals*.)
 - Monthly: read the **Sign-in log** and **Audit log**, deactivate unused staff, compare the cash book with **Reports**.
 
+## 5a. Day / night view
+Every page (website, customer account, staff and admin) has a **☾ Usiku / ☀ Mchana** (Night / Day) button in the top bar. The choice is remembered on that phone or computer; until someone chooses, the page follows the device's own light or dark setting.
+
+## 5b. Several roles for one staff member
+In *Staff & approvals → Change access* the CEO picks a **main role** (shown on lists and payslips) and ticks **Also works as** for every other role that person does, e.g. a cashier who also does marketing. They get everything each ticked role allows, plus any extra permissions ticked below.
+
+## 5c. Connecting other systems (API, MCP, webhooks)
+Open *Admin portal → Integrations (API)* (CEO only).
+- **API keys** – create one key per connected system, ticking only the permissions it needs (read borrowers, read loans, read or record repayments, read the business summary, add prospects). The key is shown **once**; store it as a secret in the other system. Revoke a key at any time; it stops working at once. Keys stop working if the person who created them is deactivated.
+- **REST API** – `https://YOUR-SITE/api/v1`, described in OpenAPI at `/api/v1/openapi.json` (import it into Postman, Zapier, Make, n8n or Power Automate). Send the key as `Authorization: Bearer kw_live_…`. Example – record an M-Pesa repayment:
+  `curl -X POST https://YOUR-SITE/api/v1/payments -H "Authorization: Bearer kw_live_…" -H "Content-Type: application/json" -d '{"loan_no":"LN-000045","amount":50000,"channel":"mpesa","reference":"QHX12ABC34"}'`
+  Sending the same reference again returns the first receipt, so retries never double-count. Cash is recorded only in the office. Every change made through the API is in the Audit log as "via API key …".
+- **MCP server** – `https://YOUR-SITE/mcp` (Model Context Protocol, Streamable HTTP). Lets AI assistants such as Claude or ChatGPT search borrowers, read loans and repayments, see the business summary, record repayments and add prospects, with the same keys and permissions. Client settings: `{"mcpServers":{"kuwezeshana":{"type":"http","url":"https://YOUR-SITE/mcp","headers":{"Authorization":"Bearer kw_live_…"}}}}`.
+- **Webhooks** – KUWEZESHANA POSTs JSON to your https address when a repayment is recorded or a loan is applied for, approved, rejected or paid out, or a prospect is added through the API. Check each message with `X-Kuwezeshana-Signature = "sha256=" + HMAC-SHA256(secret, X-Kuwezeshana-Timestamp + "." + body)`. Failed deliveries are retried up to 6 times (on Vercel the retries run with the daily schedule). Only public https addresses are accepted.
+- Requests from other websites' pages are refused (call the API from a server or tool, never from a browser on another site). Each key may make 120 requests a minute (`API_RATE_LIMIT`).
+
 ## 6. Security built in
 - Every staff sign-in, CEO included, is confirmed by a one-time code to the person's own verified phone or e-mail (a password or Google sign-in is followed by a code); "remember this device" for 30 days, cleared by *Sign out on all devices*; an authenticator app remains optional; staff passwords 10+ characters with letters and numbers; lock-out after 5 wrong passwords or codes; codes expire in 10 minutes, 5 tries each, 1-minute resend wait; no "account fishing" (same answer for unknown accounts).
 - Sessions in secure, http-only, same-site cookies; automatic sign-out after inactivity (15 min staff, 30 min customers); sign out on all devices.
@@ -173,4 +189,4 @@ Put Nginx or Caddy in front for HTTPS.
 - **Payroll rates** are from the 2025/26 TRA tables; confirm them with your accountant and change them in Settings when TRA announces new rates.
 
 ## 10. Not included yet
-Automatic NIDA/TRA/BRELA look-ups (these need agreements with those bodies), automatic mobile money callbacks (needs an aggregator contract), sending bulk SMS reminders, and filing PAYE/NSSF returns online (the payroll screen gives the totals to file). They can be added to this program.
+Automatic NIDA/TRA/BRELA look-ups (these need agreements with those bodies), direct mobile money callbacks from a specific provider (needs an aggregator contract; until then, a connector can post repayments to the API), sending bulk SMS reminders, and filing PAYE/NSSF returns online (the payroll screen gives the totals to file). They can be added to this program.

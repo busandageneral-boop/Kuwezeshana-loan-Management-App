@@ -1,6 +1,6 @@
 {
   "name": "kuwezeshana",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "KUWEZESHANA microfinance system (lending, collection, CRM, GPS visits, expenses, profit & loss, HR & payroll) – Busanda General Company Limited. Website (customer portal + staff portal) and backend in one Node.js app.",
   "main": "server.js",
   "scripts": {
@@ -16,6 +16,7 @@
   "dependencies": {
     "@libsql/client": "^0.18.0",
     "@vercel/blob": "^3.0.1",
+    "@vercel/functions": "^4.0.8",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "express": "^4.22.3",

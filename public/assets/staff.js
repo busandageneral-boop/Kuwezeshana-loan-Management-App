@@ -8,9 +8,9 @@
   const can = (p) => { const s = U()?.perms || []; return s.includes('*') || s.includes(p); };
   const canAny = (...ps) => ps.some(can);
   const ROLE_NAMES = { manager: 'Manager', loan_officer: 'Loan officer', cashier: 'Cashier', collector: 'Debt collector', marketing: 'Marketing officer', accountant: 'Accountant' };
-  const roleName = (u) => (u.is_ceo ? 'Chief Executive Officer' : ROLE_NAMES[u.role] || u.role || '');
+  const roleName = (u) => (u.is_ceo ? 'Chief Executive Officer' : (u.roles?.length ? u.roles : [u.role]).filter(Boolean).map((k) => ROLE_NAMES[k] || k).join(' + '));
   const pill = (s) => { const m = { pending: 'wait', approved: 'ok', active: 'ok', paid: 'ok', rejected: 'bad', defaulted: 'bad', written_off: 'mute', posted: 'ok', reversal_requested: 'wait', reversed: 'mute', inactive: 'mute', blacklisted: 'bad', onboarding: 'wait', suspended: 'bad', exited: 'mute' }; return `<span class="pill ${m[s] || 'mute'}">${esc(String(s).replace('_', ' '))}</span>`; };
-  const head = (sub) => { const c = INFO.company; return `<header class="top"><div class="in"><div><div class="co">${esc((c.name || '').toUpperCase())}</div><b class="pj">${esc(c.project || 'KUWEZESHANA')}</b></div><nav><span style="opacity:.85">${esc(sub)}</span><a href="/" class="tosite">← ${K.lang === 'en' ? 'Back to website' : 'Rudi tovutini'}</a><button id="lang" type="button">${K.lang === 'en' ? 'Kiswahili' : 'English'}</button></nav></div></header>`; };
+  const head = (sub) => { const c = INFO.company; return `<header class="top"><div class="in"><div><div class="co">${esc((c.name || '').toUpperCase())}</div><b class="pj">${esc(c.project || 'KUWEZESHANA')}</b></div><nav><span style="opacity:.85">${esc(sub)}</span><a href="/" class="tosite">← ${K.lang === 'en' ? 'Back to website' : 'Rudi tovutini'}</a><button id="lang" type="button">${K.lang === 'en' ? 'Kiswahili' : 'English'}</button><button type="button" class="theme-btn" data-theme-toggle></button></nav></div></header>`; };
   const bindLang = () => { $('#lang') && ($('#lang').onclick = () => { K.setLang(K.lang === 'en' ? 'sw' : 'en'); route(); }); };
   const T = K.T;
 
@@ -115,7 +115,7 @@
     ['online', 'Online customers', ['borrowers.view_all']], ['reports', 'Reports', ['reports.view']], ['pnl', 'Profit & loss', ['finance.view']], ['expenses', 'Expenses', ['expenses.record', 'finance.view']],
     ['payroll', 'Payroll', ['payroll.manage']], ['leave', 'Staff leave', ['leave.approve', 'hr.manage']],
     ['staff', 'Staff & approvals', ['staff.manage']], ['onboarding', 'Staff onboarding', ['hr.manage']],
-    ['security', 'Sign-in log', ['staff.manage']], ['settings', 'Settings', ['settings.manage']], ['audit', 'Audit log', ['audit.view']], ['me', 'My account', null],
+    ['security', 'Sign-in log', ['staff.manage']], ['settings', 'Settings', ['settings.manage']], ['integrations', 'Integrations (API)', ['settings.manage']], ['audit', 'Audit log', ['audit.view']], ['me', 'My account', null],
   ];
   const navOk = (n) => !n[2] || n[2].some(can);
   function shell() {
@@ -316,11 +316,15 @@
     modal(`<div class="hd"><div><h2 style="margin:0">${esc(u.full_name)}</h2><div class="hint">${esc(u.email || fmtPh(u.phone))}</div></div><button class="btn sm" data-close>Close</button></div>
       ${u.admin_request ? '<p class="note">This person asked for <b>administrator rights</b>. Tick "Manage staff" below only if you agree.</p>' : ''}
       ${u.status !== 'active' && !u.onboarding.complete ? `<div class="note warn"><b>Onboarding not complete</b>, so this person cannot be activated yet:<ul class="tips">${u.onboarding.missing.map((m) => `<li>${esc(m)}</li>`).join('')}</ul><a href="#/onboarding">Open Staff onboarding →</a></div>` : ''}
-      <div class="form"><div><label for="ac-r">Role</label><select id="ac-r">${META.roles.map((r) => `<option value="${r.key}" ${r.key === roleKey ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
+      <div class="form"><div><label for="ac-r">Main role</label><select id="ac-r">${META.roles.map((r) => `<option value="${r.key}" ${r.key === roleKey ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
       <div><label for="ac-s">Status</label><select id="ac-s">${['active', 'pending', 'inactive'].map((s) => `<option ${(u.status === 'pending' && u.onboarding.complete ? 'active' : u.status) === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>
+      <h3>Also works as</h3><p class="hint" style="margin-top:-4px">Tick every other role this person does. They get everything each ticked role allows.</p>
+      <div class="one" id="ac-more">${META.roles.map((r) => `<label class="chk" data-role-row="${r.key}"><input type="checkbox" data-ro="${r.key}" ${(u.roles || []).includes(r.key) && r.key !== roleKey ? 'checked' : ''}> <span>${esc(r.name)}</span></label>`).join('')}</div>
       <h3>Extra permissions</h3><div class="one">${META.perms.map(([p, d]) => { const ceoOnly = META.ceo_only.includes(p); return `<label class="chk"><input type="checkbox" data-xp="${p}" ${extras.has(p) ? 'checked' : ''} ${ceoOnly && !U().is_ceo ? 'disabled' : ''}> <span>${esc(d)}</span></label>`; }).join('')}</div>
       <p class="note warn" id="ac-m" hidden></p><div class="acts"><button class="btn p" id="ac-go">Save</button></div>`);
-    $('#ac-go').onclick = async () => { try { await api('POST', `/api/office/staff/${u.id}/access`, { role: $('#ac-r').value, status: $('#ac-s').value, extra_perms: $$('[data-xp]').filter((x) => x.checked).map((x) => x.dataset.xp) }); closeModal(); toast('Saved'); showView(); } catch (e) { $('#ac-m').textContent = e.message; $('#ac-m').hidden = false; } };
+    const syncMain = () => $$('[data-role-row]').forEach((row) => { const main = row.dataset.roleRow === $('#ac-r').value; row.hidden = main; if (main) row.querySelector('input').checked = false; });
+    $('#ac-r').onchange = syncMain; syncMain();
+    $('#ac-go').onclick = async () => { try { await api('POST', `/api/office/staff/${u.id}/access`, { roles: [$('#ac-r').value, ...$$('[data-ro]').filter((x) => x.checked).map((x) => x.dataset.ro)], status: $('#ac-s').value, extra_perms: $$('[data-xp]').filter((x) => x.checked).map((x) => x.dataset.xp) }); closeModal(); toast('Saved'); showView(); } catch (e) { $('#ac-m').textContent = e.message; $('#ac-m').hidden = false; } };
   }
 
   // ---------------------------------------------------------------- staff onboarding (HR)
@@ -362,6 +366,61 @@
   };
 
   // ---------------------------------------------------------------- settings
+  // ---------------------------------------------------------------- integrations: API keys, MCP, webhooks
+  VIEWS.integrations = async (v) => {
+    const d = await api('GET', '/api/office/integrations');
+    const scopeName = Object.fromEntries(d.scopes), eventName = Object.fromEntries(d.events);
+    const keyState = (k) => (k.revoked_at ? '<span class="pill bad">revoked</span>' : k.expires_at && k.expires_at < Date.now() ? '<span class="pill mute">expired</span>' : '<span class="pill ok">active</span>');
+    const hookState = (w) => (w.last_status == null ? '<span class="pill mute">not used yet</span>' : w.last_status >= 200 && w.last_status < 300 ? `<span class="pill ok">${w.last_status} OK</span>` : `<span class="pill bad">${w.last_status || 'no answer'}</span>`);
+    const mcpCfg = JSON.stringify({ mcpServers: { kuwezeshana: { type: 'http', url: d.mcp, headers: { Authorization: 'Bearer kw_live_YOUR_KEY' } } } }, null, 2);
+    v.innerHTML = `<h1>Integrations (API)</h1><p class="sub">Connect KUWEZESHANA to other systems: mobile money and bank tools, accounting, spreadsheets, Zapier / Make / n8n, and AI assistants. Each connection uses its own key with only the permissions it needs.</p>
+      <div class="panel"><h2>Addresses</h2><div class="one addr">
+        <div><span>REST API</span><code>${esc(d.api)}</code></div>
+        <div><span>API description (OpenAPI – for Postman, Zapier, Make, n8n, Power Automate)</span><a href="${esc(d.openapi)}" target="_blank" rel="noopener">${esc(d.openapi)}</a></div>
+        <div><span>MCP server (for Claude, ChatGPT and other AI assistants)</span><code>${esc(d.mcp)}</code></div></div>
+        <details><summary>Examples</summary>
+          <h3>Record an M-Pesa repayment</h3><pre class="code">curl -X POST ${esc(d.api)}/payments \\
+  -H "Authorization: Bearer kw_live_YOUR_KEY" -H "Content-Type: application/json" \\
+  -d '{"loan_no":"LN-000045","amount":50000,"channel":"mpesa","reference":"QHX12ABC34"}'</pre>
+          <h3>Connect an AI assistant (MCP client settings)</h3><pre class="code">${esc(mcpCfg)}</pre>
+          <p class="hint">In Claude: Settings → Connectors → Add custom connector, address <code>${esc(d.mcp)}</code>, and send the key as the Authorization header where the client allows it.</p>
+          <h3>Webhook signature</h3><p class="hint">Each webhook is a JSON POST. Check it with: <code>X-Kuwezeshana-Signature = "sha256=" + HMAC_SHA256(secret, X-Kuwezeshana-Timestamp + "." + body)</code>. Failed deliveries are retried up to 6 times.</p></details></div>
+      <div class="panel"><h2>API keys</h2><div class="acts" style="margin-top:0"><button class="btn p" id="k-new">+ New API key</button></div>
+        ${d.keys.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Key</th><th>Permissions</th><th>Last used</th><th>Status</th><th></th></tr></thead><tbody>${d.keys.map((k) => `<tr><td data-l="Name">${esc(k.name)}<div class="hint">by ${esc(k.created_by_name || '')}, ${fmtD(k.created_at)}</div></td><td data-l="Key"><code>${esc(k.prefix)}…</code></td><td data-l="Permissions">${k.scopes.map((x) => `<span class="pill info" title="${esc(scopeName[x] || '')}">${esc(x)}</span>`).join(' ')}</td><td data-l="Last used">${k.last_used_at ? fmtT(k.last_used_at) : '—'}</td><td data-l="Status">${keyState(k)}</td><td>${k.revoked_at ? '' : `<button class="btn sm d" data-rk="${k.id}">Revoke</button>`}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No API keys yet.</div>'}</div>
+      <div class="panel"><h2>Webhooks</h2><p class="hint" style="margin-top:-6px">KUWEZESHANA tells another system the moment something happens (for example: send an SMS receipt, update the accounting system, post to a team chat).</p><div class="acts" style="margin-top:0"><button class="btn p" id="w-new">+ New webhook</button></div>
+        ${d.webhooks.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Address</th><th>Events</th><th>Last delivery</th><th></th></tr></thead><tbody>${d.webhooks.map((w) => `<tr><td data-l="Address" style="word-break:break-all">${esc(w.url)}</td><td data-l="Events">${w.events.map((e) => `<span class="pill info" title="${esc(eventName[e] || '')}">${esc(e)}</span>`).join(' ')}</td><td data-l="Last delivery">${hookState(w)}${w.last_at ? `<div class="hint">${fmtT(w.last_at)}</div>` : ''}</td><td><div class="acts" style="margin:0"><button class="btn sm" data-tw="${w.id}">Send test</button><button class="btn sm d" data-dw="${w.id}">Remove</button></div></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No webhooks yet.</div>'}</div>`;
+    const showSecret = (title, secret, note) => modal(`<div class="hd"><h2 style="margin:0">${esc(title)}</h2><button class="btn sm" data-close>Done</button></div>
+      <p class="note warn"><b>Copy it now.</b> For your safety it is shown only once. ${esc(note)}</p><pre class="code" id="sec-v" style="word-break:break-all;white-space:pre-wrap">${esc(secret)}</pre>
+      <div class="acts"><button class="btn p" id="sec-c">Copy</button></div>`, { small: true });
+    const bindCopy = (secret) => { $('#sec-c').onclick = async () => { try { await navigator.clipboard.writeText(secret); toast('Copied'); } catch { toast('Select the text and copy it'); } }; };
+    $('#k-new').onclick = () => {
+      modal(`<div class="hd"><h2 style="margin:0">New API key</h2><button class="btn sm" data-close>Close</button></div>
+        <div class="one"><div><label for="k-n">Name (what will use it)</label><input id="k-n" maxlength="60" placeholder="e.g. M-Pesa connector, Accounting, Claude assistant"></div>
+        <div><label>Permissions – tick only what this connection needs</label><div class="one">${d.scopes.map(([k, t]) => `<label class="chk"><input type="checkbox" data-sc="${k}"> <span><b>${esc(k)}</b> – ${esc(t)}</span></label>`).join('')}</div></div>
+        <div><label for="k-d">Expires after</label><select id="k-d"><option value="0">Never (revoke it when no longer needed)</option><option value="30">30 days</option><option value="90">90 days</option><option value="365" selected>1 year</option></select></div>
+        <p class="note warn" id="k-m" hidden></p><div class="acts"><button class="btn p" id="k-go">Create key</button></div></div>`);
+      $('#k-go').onclick = async () => {
+        try { const k = await api('POST', '/api/office/integrations/keys', { name: $('#k-n').value, scopes: $$('[data-sc]').filter((x) => x.checked).map((x) => x.dataset.sc), days: Number($('#k-d').value) });
+          closeModal(); await VIEWS.integrations(v); showSecret('Your new API key', k.key, 'Store it in the other system\'s settings (as a secret). Anyone with this key can do what its permissions allow.'); bindCopy(k.key);
+        } catch (e) { $('#k-m').textContent = e.message; $('#k-m').hidden = false; }
+      };
+    };
+    $('#w-new').onclick = () => {
+      modal(`<div class="hd"><h2 style="margin:0">New webhook</h2><button class="btn sm" data-close>Close</button></div>
+        <div class="one"><div><label for="w-u">Address (https://…)</label><input id="w-u" type="url" inputmode="url" placeholder="https://hooks.zapier.com/…"></div>
+        <div><label>Send these events</label><div class="one">${d.events.map(([k, t]) => `<label class="chk"><input type="checkbox" data-ev="${k}" checked> <span><b>${esc(k)}</b> – ${esc(t)}</span></label>`).join('')}</div></div>
+        <p class="note warn" id="w-m" hidden></p><div class="acts"><button class="btn p" id="w-go">Add webhook</button></div></div>`);
+      $('#w-go').onclick = async () => {
+        try { const w = await api('POST', '/api/office/integrations/webhooks', { url: $('#w-u').value.trim(), events: $$('[data-ev]').filter((x) => x.checked).map((x) => x.dataset.ev) });
+          closeModal(); await VIEWS.integrations(v); showSecret('Webhook signing secret', w.secret, 'The receiving system uses it to check that messages really come from KUWEZESHANA.'); bindCopy(w.secret);
+        } catch (e) { $('#w-m').textContent = e.message; $('#w-m').hidden = false; }
+      };
+    };
+    $$('[data-rk]', v).forEach((b) => (b.onclick = async () => { if (!confirm('Revoke this key? Anything using it stops working at once.')) return; try { await api('DELETE', '/api/office/integrations/keys/' + b.dataset.rk); toast('Key revoked'); VIEWS.integrations(v); } catch (e) { toast(e.message); } }));
+    $$('[data-dw]', v).forEach((b) => (b.onclick = async () => { if (!confirm('Remove this webhook?')) return; try { await api('DELETE', '/api/office/integrations/webhooks/' + b.dataset.dw); VIEWS.integrations(v); } catch (e) { toast(e.message); } }));
+    $$('[data-tw]', v).forEach((b) => (b.onclick = async () => { b.disabled = true; try { const r = await api('POST', `/api/office/integrations/webhooks/${b.dataset.tw}/test`, {}); toast(r.status >= 200 && r.status < 300 ? `Test delivered (${r.status})` : `The other system answered ${r.status || 'nothing'}`); VIEWS.integrations(v); } catch (e) { toast(e.message); b.disabled = false; } }));
+  };
+
   VIEWS.settings = async (v) => {
     const s = await api('GET', '/api/office/settings'), c = s.company, sec = s.security, ln = s.lending, pr = s.payroll, fin = s.finance;
     v.innerHTML = `<h1>Settings</h1>

@@ -15,6 +15,7 @@
         <a href="/staff">${T('Wafanyakazi', 'Staff portal')}</a>
         <a href="/staff#/admin">${T('Msimamizi', 'Admin')}</a>
         <button id="lang" type="button">${K.lang === 'en' ? 'Kiswahili' : 'English'}</button>
+        <button type="button" class="theme-btn" data-theme-toggle></button>
       </nav></div></header>`;
   }
   const foot = () => { const c = INFO.company; return `<footer class="foot"><div class="in"><span>© ${new Date().getFullYear()} ${esc(c.name)} · ${esc(c.project)}</span><span>${c.help_phone ? `${T('Msaada', 'Help')}: <a href="tel:${esc(c.help_phone)}">${esc(fmtPh(c.help_phone))}</a>` : ''}${c.whatsapp ? ` · WhatsApp <a href="${esc(waUrl(c.whatsapp))}" target="_blank" rel="noopener">${esc(fmtPh(c.whatsapp))}</a>` : ''}${c.help_hours ? ' · ' + esc(c.help_hours) : ''}</span></div></footer>`; };
@@ -53,7 +54,7 @@
 
     $('#root').innerHTML = `<div class="lp">
     <header class="l-lt"><div><div class="l-co">${esc((c.name || '').toUpperCase())}</div><b>${esc(c.project || 'KUWEZESHANA')}</b></div>
-      <nav aria-label="Main"><a class="l-pill" href="#/akaunti">${accLabel}</a><a class="l-pill" href="/staff">${T('Wafanyakazi', 'Staff portal')}</a><a class="l-pill" href="/staff#/admin">${T('Msimamizi', 'Admin')}</a><button class="l-pill" id="lang" type="button">${K.lang === 'en' ? 'Kiswahili' : 'English'}</button></nav></header>
+      <nav aria-label="Main"><a class="l-pill" href="#/akaunti">${accLabel}</a><a class="l-pill" href="/staff">${T('Wafanyakazi', 'Staff portal')}</a><a class="l-pill" href="/staff#/admin">${T('Msimamizi', 'Admin')}</a><button class="l-pill" id="lang" type="button">${K.lang === 'en' ? 'Kiswahili' : 'English'}</button><button class="l-pill theme-btn" type="button" data-theme-toggle></button></nav></header>
     <section class="l-hero l-band"><div class="l-wrap">
       <div><h1>${T('Mikopo ya kukuza biashara yako', 'Loans that grow your business')}</h1>
         <p>${T('Mikopo midogo yenye masharti wazi, marejesho kwa M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, benki au taslimu. Tupigie au tuandikie WhatsApp.', 'Small loans with clear terms, repaid by M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, bank or cash. Call us or message us on WhatsApp.')}</p>

@@ -389,6 +389,7 @@ async function setup() {
   await engine.pragma('foreign_keys = ON');
   await db.exec(SCHEMA);
   await db.exec(SCHEMA2);
+  await db.exec(require('./integrations').SCHEMA); // API keys and webhooks
   await addCol('loans', 'topup_of', 'INTEGER REFERENCES loans(id)');
   await addCol('loans', 'settled_amount', 'INTEGER DEFAULT 0');
   await addCol('loans', 'closed_at', 'INTEGER');
@@ -398,6 +399,7 @@ async function setup() {
   await addCol('borrowers', 'home_lat', 'REAL');
   await addCol('borrowers', 'home_lng', 'REAL');
   await addCol('borrowers', 'lead_id', 'INTEGER');
+  await addCol('users', 'roles', "TEXT NOT NULL DEFAULT '[]'"); // several roles per staff member (the main one is also in role)
   for (const [c, d] of [['basic_salary', 'INTEGER DEFAULT 0'], ['allowances', 'INTEGER DEFAULT 0'], ['pay_channel', "TEXT DEFAULT 'bank'"], ['bank_name', 'TEXT'], ['bank_account', 'TEXT'],
     ['nssf_no', 'TEXT'], ['leave_days', 'INTEGER DEFAULT 28'], ['contract_type', "TEXT DEFAULT 'permanent'"], ['exit_date', 'TEXT']]) await addCol('employees', c, d);
   for (const [k, n, p] of ROLES) await db.prepare('INSERT OR IGNORE INTO roles (key, name, perms) VALUES (?, ?, ?)').run(k, n, JSON.stringify(p));

@@ -138,6 +138,19 @@ test('staff sign up stays pending until onboarding is complete and the CEO appro
   assert.equal((await c2.post('/api/office/borrowers', { full_name: 'X Y', phone: '0712000001' })).status, 403);
 });
 
+test('the CEO can give one staff member several roles; permissions add up', async () => {
+  const list = (await ceo.get('/api/office/staff')).data; const n = list.find((u) => u.phone === '+255716000777');
+  assert.equal((await ceo.post(`/api/office/staff/${n.id}/access`, { roles: ['nonsense'], status: 'active' })).status, 400, 'at least one real role');
+  const r = await ceo.post(`/api/office/staff/${n.id}/access`, { roles: ['cashier', 'marketing', 'cashier', 'bogus'], status: 'active', extra_perms: [] }); assert.equal(r.status, 200, JSON.stringify(r.data));
+  const m = (await ceo.get('/api/office/staff')).data.find((u) => u.id === n.id);
+  assert.deepEqual(m.roles, ['cashier', 'marketing']); assert.equal(m.role, 'cashier', 'first role is the main one');
+  for (const p of ['payments.record', 'expenses.record', 'borrowers.create', 'crm.use']) assert.ok(m.perms.includes(p), p + ' ' + JSON.stringify(m));
+  assert.ok(!m.perms.includes('loans.approve'));
+  // back to a single role for the rest of the tests
+  assert.equal((await ceo.post(`/api/office/staff/${n.id}/access`, { role: 'cashier', status: 'active', extra_perms: [] })).status, 200);
+  assert.deepEqual((await ceo.get('/api/office/staff')).data.find((u) => u.id === n.id).roles, ['cashier']);
+});
+
 test('wrong passwords lock the account for a while', async () => {
   const c = client();
   for (let i = 0; i < 5; i++) assert.equal((await c.post('/api/auth/password', { identifier: '0716000777', password: 'nope' })).status, 400);

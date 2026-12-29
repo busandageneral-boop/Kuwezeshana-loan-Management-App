@@ -96,9 +96,10 @@ r.post('/loans', wrap(async (req, res) => {
   if (await db.prepare("SELECT 1 FROM loans WHERE borrower_id = ? AND status = 'pending'").get(b.id)) throw bad('You already have an application waiting for a decision');
   if (!(await getSetting('lending')).multi_loan && await db.prepare("SELECT 1 FROM loans WHERE borrower_id = ? AND status IN ('approved','active','defaulted')").get(b.id)) throw bad('You already have an active loan. Ask the office about a top-up.');
   const no = 'LN-' + pad(await nextNo('loan'));
-  await db.prepare(`INSERT INTO loans (loan_no, borrower_id, product_id, product_name, principal, rate_pct, interest_type, frequency, installments, fee_pct, penalty_pct, purpose, source, applied_by, applied_at)
+  const newLoan = await db.prepare(`INSERT INTO loans (loan_no, borrower_id, product_id, product_name, principal, rate_pct, interest_type, frequency, installments, fee_pct, penalty_pct, purpose, source, applied_by, applied_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'online', ?, ?)`).run(no, b.id, p.id, p.name, amt, p.rate_pct, p.interest_type, p.frequency, p.installments, p.fee_pct, p.penalty_pct, str(req.body.purpose, 300), req.user.id, now());
   await audit(req.user.id, 'Customer applied online', `${no} ${b.acct_no} TZS ${amt}`);
+  await require('../services').emitLoan('loan.applied', newLoan.lastInsertRowid);
   res.json(await state(req));
 }));
 

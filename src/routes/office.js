@@ -3,6 +3,7 @@ const express = require('express');
 const { db, now, getSetting, setSetting, nextNo, pad, audit, verifyAudit, PERMS, CEO_ONLY } = require('../db');
 const A = require('../auth');
 const L = require('../loans');
+const S = require('../services');
 const { upload, saveDoc, sendDoc, listDocs } = require('../files');
 const { bad, forbidden, notFound, normPhone, normEmail, isEmail, digits, str, int, mask, today, wrap } = require('../util');
 
@@ -169,6 +170,7 @@ r.post('/loans', need('loans.create'), wrap(async (req, res) => {
   const id = (await db.prepare(`INSERT INTO loans (loan_no, borrower_id, product_id, product_name, principal, rate_pct, interest_type, frequency, installments, fee_pct, penalty_pct, purpose, source, applied_by, applied_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'office', ?, ?)`).run(no, b.id, p.id, p.name, amt, p.rate_pct, it, p.frequency, p.installments, p.fee_pct, p.penalty_pct, str(req.body.purpose, 300), ME(req), now())).lastInsertRowid;
   await audit(ME(req), 'Loan application', `${no} ${b.acct_no} TZS ${amt} (${it})`);
+  await S.emitLoan('loan.applied', id);
   res.json({ id, loan_no: no });
 }));
 r.post('/loans/:id/decide', need('loans.approve'), wrap(async (req, res) => {
@@ -181,6 +183,7 @@ r.post('/loans/:id/decide', need('loans.approve'), wrap(async (req, res) => {
   if (!approve && !str(req.body.note, 300)) throw bad('Give a reason for rejecting');
   await db.prepare('UPDATE loans SET status = ?, decided_by = ?, decided_at = ?, decision_note = ? WHERE id = ?').run(approve ? 'approved' : 'rejected', ME(req), now(), str(req.body.note, 300) || null, l.id);
   await audit(ME(req), approve ? 'Approved loan' : 'Rejected loan', `${l.loan_no} ${b.acct_no}${req.body.note ? ' – ' + str(req.body.note, 200) : ''}`);
+  await S.emitLoan(approve ? 'loan.approved' : 'loan.rejected', l.id);
   res.json({ ok: true });
 }));
 r.post('/loans/:id/disburse', need('loans.disburse'), wrap(async (req, res) => {
@@ -202,6 +205,7 @@ r.post('/loans/:id/disburse', need('loans.disburse'), wrap(async (req, res) => {
   })();
   const fee = Math.round(l.principal * l.fee_pct / 100);
   await audit(ME(req), 'Paid out loan', `${l.loan_no} TZS ${l.principal} by ${ch}, fee TZS ${fee}${settled.amount ? `, old loan cleared TZS ${settled.amount}, cash to borrower TZS ${l.principal - fee - settled.amount}` : ''}`);
+  await S.emitLoan('loan.disbursed', l.id);
   res.json({ ok: true, settled: settled.amount, cash_to_borrower: l.principal - fee - settled.amount });
 }));
 r.post('/loans/:id/penalty', need('penalties.charge'), wrap(async (req, res) => {
@@ -239,19 +243,8 @@ r.get('/payments', async (req, res) => {
 });
 r.post('/payments', need('payments.record'), wrap(async (req, res) => {
   const l = await db.prepare('SELECT * FROM loans WHERE id = ?').get(Number(req.body.loan_id)); if (!l) throw bad('Choose the loan');
-  if (!['active', 'defaulted'].includes(l.status)) throw bad('Payments can only be recorded on active loans');
-  const amt = int(req.body.amount); if (!(amt > 0 && amt <= 100_000_000)) throw bad('Enter the amount received');
-  const ch = ['cash', 'mobile', 'bank'].includes(req.body.channel) ? req.body.channel : null; if (!ch) throw bad('Choose cash, mobile money or bank');
-  const ref = str(req.body.ref, 60);
-  if (ch !== 'cash' && !ref) throw bad('Enter the transaction reference for mobile money or bank');
-  if (ref && await db.prepare("SELECT 1 FROM payments WHERE ref = ? AND channel = ? AND status != 'reversed'").get(ref, ch)) throw bad('A payment with this reference is already recorded');
-  const paidOn = /^\d{4}-\d{2}-\d{2}$/.test(req.body.paid_on || '') && req.body.paid_on <= today() ? req.body.paid_on : today();
-  const no = 'RC-' + pad(await nextNo('receipt'));
-  const lat = Number(req.body.lat), lng = Number(req.body.lng), gps = Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && req.body.lat != null && req.body.lat !== '' && !(lat === 0 && lng === 0);
-  await db.prepare('INSERT INTO payments (receipt_no, loan_id, borrower_id, amount, channel, ref, paid_on, recorded_by, recorded_at, lat, lng) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(no, l.id, l.borrower_id, amt, ch, ref || null, paidOn, ME(req), now(), gps ? lat : null, gps ? lng : null);
-  const after = await L.recompute(l.id);
-  await audit(ME(req), 'Recorded payment', `${no} ${l.loan_no} TZS ${amt} ${ch}${ref ? ' ' + ref : ''}${gps ? ` at ${lat.toFixed(5)},${lng.toFixed(5)}` : ''}`);
-  res.json({ receipt_no: no, balance: after.balance });
+  const out = await S.recordPayment({ loan: l, amount: req.body.amount, channel: req.body.channel, ref: req.body.ref, paidOn: req.body.paid_on, userId: ME(req), lat: req.body.lat, lng: req.body.lng });
+  res.json({ receipt_no: out.receipt_no, balance: out.balance });
 }));
 r.post('/payments/:id/reverse-request', need('payments.record', 'payments.reverse'), wrap(async (req, res) => {
   const p = await db.prepare('SELECT * FROM payments WHERE id = ?').get(Number(req.params.id)); if (!p) throw notFound();
@@ -311,8 +304,8 @@ r.get('/meta', async (req, res) => res.json({ perms: PERMS, ceo_only: CEO_ONLY, 
   products: await db.prepare('SELECT * FROM products ORDER BY active DESC, name').all(), settings: { company: await getSetting('company'), lending: await getSetting('lending'), finance: await getSetting('finance') } }));
 
 r.get('/staff', need('staff.manage'), async (req, res) => {
-  const rows = await db.prepare("SELECT id, full_name, email, phone, status, is_ceo, role, extra_perms, role_requested, admin_request, totp_enabled, created_at, last_login_at FROM users WHERE kind = 'staff' ORDER BY is_ceo DESC, status, full_name").all();
-  res.json(await Promise.all(rows.map(async (u) => ({ ...u, extra_perms: JSON.parse(u.extra_perms || '[]'), perms: [...(await A.permsOf(u))], onboarding: u.is_ceo ? null : await onboardingStatus(u.id),
+  const rows = await db.prepare("SELECT id, kind, full_name, email, phone, status, is_ceo, role, roles, extra_perms, role_requested, admin_request, totp_enabled, created_at, last_login_at FROM users WHERE kind = 'staff' ORDER BY is_ceo DESC, status, full_name").all();
+  res.json(await Promise.all(rows.map(async (u) => ({ ...u, roles: A.rolesOf(u), extra_perms: JSON.parse(u.extra_perms || '[]'), perms: [...(await A.permsOf(u))], onboarding: u.is_ceo ? null : await onboardingStatus(u.id),
     last_event: await db.prepare("SELECT at, event, device FROM login_events WHERE user_id = ? AND event IN ('signin','mfa_verified') ORDER BY id DESC LIMIT 1").get(u.id) || null,
     failed_7d: (await db.prepare("SELECT COUNT(*) c FROM login_events WHERE user_id = ? AND event IN ('mfa_failed','password_failed') AND at > ?").get(u.id, now() - 7 * 864e5)).c }))));
 });
@@ -320,8 +313,13 @@ r.post('/staff/:id/access', need('staff.manage'), wrap(async (req, res) => {
   const u = await db.prepare("SELECT * FROM users WHERE id = ? AND kind = 'staff'").get(Number(req.params.id)); if (!u) throw notFound();
   if (u.is_ceo) throw forbidden('The CEO account cannot be changed here');
   if (u.id === ME(req)) throw forbidden('You cannot change your own access');
-  const role = str(req.body.role, 30), status = req.body.status, extra = Array.isArray(req.body.extra_perms) ? req.body.extra_perms.filter((p) => PERMS.some((x) => x[0] === p)) : [];
-  if (!await db.prepare('SELECT 1 FROM roles WHERE key = ?').get(role)) throw bad('Choose a role');
+  const status = req.body.status, extra = Array.isArray(req.body.extra_perms) ? req.body.extra_perms.filter((p) => PERMS.some((x) => x[0] === p)) : [];
+  // one or several roles; the first is the main role (shown on payslips and lists)
+  const asked = Array.isArray(req.body.roles) ? req.body.roles.map((x) => str(x, 30)) : [str(req.body.role, 30)];
+  const known = new Set((await db.prepare('SELECT key FROM roles').all()).map((r) => r.key));
+  const roles = [...new Set(asked.filter((k) => known.has(k)))].slice(0, 6);
+  if (!roles.length) throw bad('Choose at least one role');
+  const role = roles[0];
   if (!['active', 'pending', 'inactive'].includes(status)) throw bad('Choose a status');
   if (!req.user.is_ceo && extra.some((p) => CEO_ONLY.includes(p))) throw forbidden('Only the CEO can grant: ' + CEO_ONLY.join(', '));
   if (status === 'active' && u.status !== 'active') {
@@ -329,9 +327,9 @@ r.post('/staff/:id/access', need('staff.manage'), wrap(async (req, res) => {
     if (!o.complete) throw bad('Cannot activate yet. Onboarding missing: ' + o.missing.join(', '));
     await db.prepare("UPDATE employees SET status = 'active' WHERE user_id = ? AND status = 'onboarding'").run(u.id);
   }
-  await db.prepare('UPDATE users SET role = ?, status = ?, extra_perms = ? WHERE id = ?').run(role, status, JSON.stringify(extra), u.id);
+  await db.prepare('UPDATE users SET role = ?, roles = ?, status = ?, extra_perms = ? WHERE id = ?').run(role, JSON.stringify(roles.slice(1)), status, JSON.stringify(extra), u.id);
   if (status !== 'active') await A.endAllSessions(u.id);
-  await audit(ME(req), 'Changed staff access', `${u.full_name}: ${role}, ${status}${extra.length ? ', extra: ' + extra.join(' ') : ''}`);
+  await audit(ME(req), 'Changed staff access', `${u.full_name}: ${roles.join(' + ')}, ${status}${extra.length ? ', extra: ' + extra.join(' ') : ''}`);
   res.json({ ok: true });
 }));
 r.post('/staff/:id/reset-mfa', need('staff.manage'), wrap(async (req, res) => {
@@ -360,6 +358,18 @@ r.post('/staff/invite', need('staff.manage'), wrap(async (req, res) => {
 r.get('/access-log', need('staff.manage'), async (req, res) => {
   res.json(await db.prepare('SELECT e.*, u.full_name FROM login_events e LEFT JOIN users u ON u.id = e.user_id ORDER BY e.id DESC LIMIT 300').all());
 });
+
+// ------------------------------------------------------------------ integrations (API keys, webhooks) – CEO / settings only
+const I = require('../integrations');
+r.get('/integrations', need('settings.manage'), async (req, res) => {
+  const base = `${req.protocol}://${req.get('host')}`;
+  res.json({ base, api: `${base}/api/v1`, openapi: `${base}/api/v1/openapi.json`, mcp: `${base}/mcp`, scopes: I.SCOPES, events: I.EVENTS, keys: await I.listKeys(), webhooks: await I.listWebhooks() });
+});
+r.post('/integrations/keys', need('settings.manage'), wrap(async (req, res) => res.json(await I.createKey({ name: req.body.name, scopes: req.body.scopes, days: req.body.days, userId: ME(req) }))));
+r.delete('/integrations/keys/:id', need('settings.manage'), wrap(async (req, res) => { await I.revokeKey(req.params.id, ME(req)); res.json({ ok: true }); }));
+r.post('/integrations/webhooks', need('settings.manage'), wrap(async (req, res) => res.json(await I.addWebhook({ url: req.body.url, events: req.body.events, userId: ME(req) }))));
+r.post('/integrations/webhooks/:id/test', need('settings.manage'), wrap(async (req, res) => res.json({ status: await I.testWebhook(req.params.id) })));
+r.delete('/integrations/webhooks/:id', need('settings.manage'), wrap(async (req, res) => { await I.removeWebhook(req.params.id, ME(req)); res.json({ ok: true }); }));
 
 // ------------------------------------------------------------------ staff onboarding (HR)
 r.get('/employees', need('hr.manage'), async (req, res) => {
