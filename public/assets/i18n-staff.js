@@ -741,7 +741,11 @@
 "Every visit is saved with the phone's GPS position and the server's time. You see all staff.": "Kila ziara inahifadhiwa na mahali pa GPS ya simu na muda wa seva. Unaona wafanyakazi wote.",
 "Every visit is saved with the phone's GPS position and the server's time. You see your own visits.": "Kila ziara inahifadhiwa na mahali pa GPS ya simu na muda wa seva. Unaona ziara zako mwenyewe.",
 "People registering themselves on the website. Accounts open automatically when every requirement is met; verify their NIDA before approving a loan.": "Watu wanaojisajili wenyewe kwenye tovuti. Akaunti zinafunguka zenyewe vigezo vyote vikitimia; hakiki NIDA yao kabla ya kuidhinisha mkopo.",
-"Strongly recommended.": "Inashauriwa sana."
+"Strongly recommended.": "Inashauriwa sana.",
+"Share the app": "Shiriki app",
+"Send this link to customers and staff. It opens a page that installs the Kuwezeshana app on Android, iPhone, iPad or a computer, with a QR code to scan.": "Tuma kiungo hiki kwa wateja na wafanyakazi. Kinafungua ukurasa unaoweka app ya Kuwezeshana kwenye Android, iPhone, iPad au kompyuta, pamoja na QR code ya kuchanganua.",
+"Open the page (QR code)": "Fungua ukurasa (QR code)",
+"Link copied": "Kiungo kimenakiliwa"
 };
   const SKIP = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION']);
   const lang = () => { try { return (typeof K !== 'undefined' && K.lang) || localStorage.getItem('kw_lang') || 'sw'; } catch { return 'sw'; } };

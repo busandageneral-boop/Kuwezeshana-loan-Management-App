@@ -6,6 +6,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/app",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/pakua",
+      "destination": "/app.html"
+    },
+    {
       "source": "/staff",
       "destination": "/staff.html"
     },

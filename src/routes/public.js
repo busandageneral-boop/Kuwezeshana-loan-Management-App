@@ -59,5 +59,12 @@ r.post('/apply', applyLimit, async (req, res) => {
   res.json({ ok: true, reference: 'WEB-' + String(id).padStart(5, '0'), email_sent: require('../notify').providerReady.email && sent.applicant });
 });
 
+// QR code that opens the app download page (scan it with a phone camera)
+r.get('/app-qr.svg', async (req, res) => {
+  const url = `${req.protocol}://${req.get('host')}/app`;
+  const svg = await require('qrcode').toString(url, { type: 'svg', margin: 1, width: 240, color: { dark: '#0a1f38', light: '#ffffff' } });
+  res.set('Content-Type', 'image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(svg);
+});
+
 module.exports = r;
 module.exports.lipaOf = lipaOf;

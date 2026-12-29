@@ -29,7 +29,8 @@
     box.className = 'ov'; box.setAttribute('role', 'dialog');
     box.innerHTML = `<div class="box sm" style="color:var(--ink,#111);background:var(--bg,#fff)"><div class="hd"><h2 style="margin:0">${S ? 'Pakua app ya Kuwezeshana' : 'Install the Kuwezeshana app'}</h2><button class="btn sm" data-x>${S ? 'Funga' : 'Close'}</button></div>
       <p>${S ? 'Inafanya kazi kwenye simu, tablet na kompyuta – Android, iPhone, iPad, Windows na Mac. Haichukui nafasi kubwa.' : 'Works on phones, tablets and computers – Android, iPhone, iPad, Windows and Mac. It takes very little space.'}</p>
-      <ol class="tips">${steps.map((x) => `<li>${x}</li>`).join('')}</ol></div>`;
+      <ol class="tips">${steps.map((x) => `<li>${x}</li>`).join('')}</ol>
+      <p class="hint">${S ? 'Mtumie mtu mwingine kiungo hiki apate app:' : 'Send this link to someone so they can get the app:'} <a href="/app#share">${location.host}/app</a></p></div>`;
     box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('[data-x]')) box.remove(); });
     document.body.appendChild(box);
   }

@@ -103,3 +103,9 @@ test('installable app: manifest, service worker, offline page and Android app li
   assert.equal(al[0].target.package_name, 'tz.co.busanda.kuwezeshana'); assert.deepEqual(al[0].target.sha256_cert_fingerprints, [Array(32).fill('AB').join(':')]);
   delete process.env.ANDROID_SHA256;
 });
+
+test('share link: /app and /pakua open the download page, with a QR code to the same link', async () => {
+  for (const u of ['/app', '/pakua']) { const r = await fetch(base + u); assert.equal(r.status, 200); assert.match(await r.text(), /app-page\.js/); }
+  const q = await fetch(base + '/api/public/app-qr.svg'); assert.equal(q.status, 200); assert.match(q.headers.get('content-type'), /image\/svg\+xml/);
+  assert.match(await q.text(), /<svg/);
+});

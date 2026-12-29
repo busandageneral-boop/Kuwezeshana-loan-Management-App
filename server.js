@@ -100,6 +100,8 @@ app.use(express.static(PUB, { index: false, maxAge: '1h', setHeaders: (res, p) =
   if (p.endsWith('.html')) res.setHeader('Cache-Control', 'no-store');
   if (p.endsWith('sw.js') || p.endsWith('.webmanifest')) { res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Service-Worker-Allowed', '/'); }
 } }));
+// Share page for the app: send /app (or /pakua) to anyone so they can install Kuwezeshana on their phone or computer
+app.get(['/app', '/pakua'], (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.sendFile(path.join(PUB, 'app.html')); });
 app.get(['/staff', '/staff/*'], (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex, nofollow'); res.sendFile(path.join(PUB, 'staff.html')); });
 app.get('*', (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.sendFile(path.join(PUB, 'index.html')); });
 
