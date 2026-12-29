@@ -29,9 +29,9 @@ async function sendSms(to, text) {
   return 'log';
 }
 
-async function sendEmail(to, subject, text) {
+async function sendEmail(to, subject, text, { quiet } = {}) {
   if (mailer) { await mailer.sendMail({ from: FROM, to, subject, text }); return 'smtp'; }
-  console.log(`[dev] E-mail to ${to}: ${subject} – ${text}`);
+  console.log(quiet ? `[dev] E-mail to ${to}: ${subject} (not sent: no SMTP_URL set)` : `[dev] E-mail to ${to}: ${subject} – ${text}`);
   return 'log';
 }
 

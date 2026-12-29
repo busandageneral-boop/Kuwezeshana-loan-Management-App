@@ -246,6 +246,32 @@ r.post('/payments', need('payments.record'), wrap(async (req, res) => {
   const out = await S.recordPayment({ loan: l, amount: req.body.amount, channel: req.body.channel, ref: req.body.ref, paidOn: req.body.paid_on, userId: ME(req), lat: req.body.lat, lng: req.body.lng });
   res.json({ receipt_no: out.receipt_no, balance: out.balance });
 }));
+// Lipa Namba payments reported by customers: a cashier checks the mobile money statement, then confirms or rejects
+r.get('/payment-claims', need('payments.record'), async (req, res) => {
+  const st = ['pending', 'confirmed', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
+  res.json(await db.prepare(`SELECT c.*, b.full_name, b.acct_no, b.phone, l.loan_no, l.balance FROM payment_claims c JOIN borrowers b ON b.id = c.borrower_id JOIN loans l ON l.id = c.loan_id WHERE c.status = ? ORDER BY c.id ${st === 'pending' ? 'ASC' : 'DESC'} LIMIT 200`).all(st));
+});
+r.post('/payment-claims/:id', need('payments.record'), wrap(async (req, res) => {
+  const c = await db.prepare('SELECT * FROM payment_claims WHERE id = ?').get(Number(req.params.id)); if (!c) throw notFound();
+  if (c.status !== 'pending') throw bad('This payment has already been dealt with');
+  if (req.body.confirm) {
+    const l = await db.prepare('SELECT * FROM loans WHERE id = ?').get(c.loan_id);
+    const amount = int(req.body.amount) || c.amount; // the cashier may correct the amount to what the statement shows
+    // claim first (stops two cashiers confirming the same report), then record the repayment in the same transaction
+    const out = await db.transaction(async () => {
+      const u = await db.prepare("UPDATE payment_claims SET status = 'confirmed', decided_by = ?, decided_at = ? WHERE id = ? AND status = 'pending'").run(ME(req), now(), c.id);
+      if (!u.changes) throw bad('This payment has already been dealt with');
+      const r = await S.recordPayment({ loan: l, amount, channel: 'mobile', ref: c.ref, paidOn: c.paid_on, userId: ME(req), via: `Lipa Namba ${c.provider}, reported by customer` });
+      await db.prepare('UPDATE payment_claims SET receipt_no = ?, amount = ? WHERE id = ?').run(r.receipt_no, amount, c.id);
+      return r;
+    })();
+    return res.json(out);
+  }
+  const why = str(req.body.note, 200); if (!why) throw bad('Say why (e.g. "not on the M-Pesa statement")');
+  await db.prepare("UPDATE payment_claims SET status = 'rejected', decided_by = ?, decided_at = ?, note = ? WHERE id = ?").run(ME(req), now(), why, c.id);
+  await audit(ME(req), 'Rejected reported payment', `${c.provider} ${c.ref} TZS ${c.amount} – ${why}`);
+  res.json({ ok: true });
+}));
 r.post('/payments/:id/reverse-request', need('payments.record', 'payments.reverse'), wrap(async (req, res) => {
   const p = await db.prepare('SELECT * FROM payments WHERE id = ?').get(Number(req.params.id)); if (!p) throw notFound();
   if (p.status !== 'posted') throw bad('This payment is not open for reversal');
@@ -424,6 +450,9 @@ r.put('/settings', need('settings.manage'), wrap(async (req, res) => {
   const company = { ...(await getSetting('company')) };
   for (const k of ['name', 'project', 'address', 'help_email', 'help_hours', 'mobile_money', 'bank']) if (c[k] !== undefined) company[k] = str(c[k], 300);
   for (const k of ['help_phone', 'whatsapp']) if (c[k] !== undefined) company[k] = normPhone(c[k]) || '';
+  // Lipa Namba (till / merchant numbers) for each mobile money network
+  for (const k of ['lipa_mpesa', 'lipa_mixx', 'lipa_airtel', 'lipa_halopesa']) if (c[k] !== undefined) { const v = digits(c[k]).slice(0, 12); if (v && v.length < 5) throw bad('A Lipa Namba must have at least 5 digits'); company[k] = v; }
+  if (c.lipa_name !== undefined) company.lipa_name = str(c.lipa_name, 80);
   const security = { ...(await getSetting('security')) };
   if (s.require_mfa !== undefined) { if (!req.user.is_ceo) throw forbidden('Only the CEO can change two-step sign-in'); security.require_mfa = !!s.require_mfa; }
   if (s.require_onboarding !== undefined) { if (!req.user.is_ceo) throw forbidden('Only the CEO can change this'); security.require_onboarding = !!s.require_onboarding; }

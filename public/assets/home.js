@@ -8,7 +8,7 @@
 
   function top(active) {
     const c = INFO.company, u = K.session.user;
-    return `<header class="top"><div class="in"><div><div class="co">${esc((c.name || '').toUpperCase())}</div><b class="pj">${esc(c.project || 'KUWEZESHANA')}</b></div>
+    return `<header class="top"><div class="in"><a class="brand" href="#/" aria-label="${esc(c.project || 'KUWEZESHANA')} – home"><img class="brand-logo" src="/assets/icon.svg" alt="" width="44" height="44"><div><div class="co">${esc((c.name || '').toUpperCase())}</div><b class="pj">${esc(c.project || 'KUWEZESHANA')}</b><div class="tag">Loan Management System</div></div></a>
       <nav aria-label="Main">
         <a href="#/" class="${active === 'home' ? 'on' : ''}">${active === 'acct' ? '← ' + T('Rudi tovutini', 'Back to website') : T('Mwanzo', 'Home')}</a>
         <a href="#/akaunti" class="${active === 'acct' ? 'on' : ''}">${u?.kind === 'customer' ? T('Akaunti yangu', 'My account') : T('Fungua akaunti / Ingia', 'Open account / Sign in')}</a>
@@ -53,7 +53,7 @@
     const opts = ps.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
 
     $('#root').innerHTML = `<div class="lp">
-    <header class="l-lt"><div><div class="l-co">${esc((c.name || '').toUpperCase())}</div><b>${esc(c.project || 'KUWEZESHANA')}</b></div>
+    <header class="l-lt"><a class="l-brand" href="#/" aria-label="${esc(c.project || 'KUWEZESHANA')}"><img src="/assets/icon.svg" alt="" width="52" height="52"><div><div class="l-co">${esc((c.name || '').toUpperCase())}</div><b>${esc(c.project || 'KUWEZESHANA')}</b><div class="l-tag">Loan Management System</div></div></a>
       <nav aria-label="Main"><a class="l-pill" href="#/akaunti">${accLabel}</a><a class="l-pill" href="/staff">${T('Wafanyakazi', 'Staff portal')}</a><a class="l-pill" href="/staff#/admin">${T('Msimamizi', 'Admin')}</a><button class="l-pill" id="lang" type="button">${K.lang === 'en' ? 'Kiswahili' : 'English'}</button><button class="l-pill theme-btn" type="button" data-theme-toggle></button></nav></header>
     <section class="l-hero l-band"><div class="l-wrap">
       <div><h1>${T('Mikopo ya kukuza biashara yako', 'Loans that grow your business')}</h1>
@@ -70,21 +70,27 @@
       <div class="l-door"><div class="l-who">${T('Wateja', 'Customers')}</div><h3>${T('Akaunti yangu ya mkopo', 'My loan account')}</h3><p>${T('Fungua akaunti, omba mkopo, na uone salio, ratiba na marejesho yako. Unaona taarifa zako mwenyewe tu.', 'Open an account, apply for a loan, and see your balance, schedule and payments. You see only your own information.')}</p><a class="l-btn l-pri" href="#/akaunti">${T('Ingia / Fungua akaunti →', 'Sign in / Open account →')}</a></div>
       <div class="l-door l-st"><div class="l-who">${T('Wafanyakazi', 'Staff')}</div><h3>${T('Ofisi ya nyuma', 'Back office')}</h3><p>${T('Wakopaji, mikopo, marejesho, ufuatiliaji na ziara, kulingana na kazi yako. Kwa wafanyakazi walioidhinishwa pekee.', 'Borrowers, loans, repayments, follow-ups and visits, according to your role. Approved staff only.')}</p><a class="l-btn" href="/staff">${T('Ingia kama mfanyakazi →', 'Staff sign in →')}</a></div>
       <div class="l-door l-ad"><div class="l-who">${T('Msimamizi', 'Administrator')}</div><h3>${T('Lango la msimamizi', 'Admin portal')}</h3><p>${T('Mkurugenzi Mtendaji na wasimamizi: wafanyakazi na idhini, usalama, mipangilio, faida na hasara, mishahara na kumbukumbu.', 'CEO and administrators: staff and approvals, security, settings, profit & loss, payroll and the audit log.')}</p><a class="l-btn l-acc" href="/staff#/admin">${T('Ingia kama msimamizi →', 'Admin sign in →')}</a></div>
-    </div><p class="l-lockline">🔒 ${T('Kila mtu anaona kile anachoruhusiwa tu: wateja wanaona akaunti zao, wafanyakazi wanaona kazi zao, na msimamizi anaona kila kitu. Ofisi ya nyuma hufunguka tu kwa wafanyakazi walioidhinishwa.', 'Everyone sees only what they are allowed to: customers see their own account, staff see their own work, and the administrator sees everything. The back office opens only for approved staff.')}</p></div></section>
+    </div></div></section>
     <section class="l-band"><div class="l-wrap"><h2 class="l-sec">${T('Aina za mikopo', 'Our loans')}</h2><div class="l-prods">${ps.map((p) => `<div class="l-prod"><h3>${esc(p.name)}</h3>${descOf(p.name) ? `<p>${esc(descOf(p.name))}</p>` : ''}
       <p class="l-terms">${tzs(p.min_amount)} – ${tzs(p.max_amount)} · ${p.installments} ${T(...(UNIT[p.frequency] || ['', '']))} · ${p.rate_pct}% ${T('kwa mwezi', 'per month')}, ${kind(p.interest_type)}</p></div>`).join('')}</div>
       <p class="l-note">${T('Masharti ya mwisho yanathibitishwa na afisa mikopo baada ya tathmini.', 'Final terms are confirmed by a loan officer after assessment.')}</p></div></section>
     <section class="l-band l-soft"><div class="l-wrap"><h2 class="l-sec">${T('Jinsi ya kupata mkopo', 'How to get a loan')}</h2><ol class="l-steps">${STEPS.map(([a, b]) => `<li class="l-step"><b>${esc(a)}</b>${esc(b)}</li>`).join('')}</ol></div></section>
     <section class="l-band"><div class="l-wrap"><h2 class="l-sec">${T('Jinsi ya kulipa', 'How to repay')}</h2><ol class="l-steps">${PAY.map(([a, b]) => `<li class="l-step"><b>${esc(a)}</b>${esc(b)}</li>`).join('')}</ol>
-      <p class="l-note">${esc([c.mobile_money, c.bank].filter(Boolean).join(' · ') || T('Namba za malipo utapewa na afisa mikopo wako.', 'Your loan officer will give you the payment numbers.'))}</p></div></section>
+      ${(c.lipa || []).length ? `<div class="l-lipabox"><h3>${T('Lipa kwa Lipa Namba', 'Pay with Lipa Namba')}</h3><div class="l-lipa">${c.lipa.map((x) => `<div class="l-lipacard"><span class="l-lipanet">${esc(x.provider)}</span><b class="l-lipano">${esc(x.number)}</b><span class="l-note">${esc(x.name)}</span><button type="button" class="l-btn" data-copy="${esc(x.number)}">${T('Nakili namba', 'Copy number')}</button></div>`).join('')}</div>
+        <p class="l-note">${T('Chagua <b>Lipa kwa simu / Lipa Namba</b> kwenye menyu ya pesa ya simu, weka namba hapo juu na kiasi. Kisha ingia kwenye akaunti yako uweke namba ya muamala kutoka kwenye SMS – afisa wetu atathibitisha.', 'Choose <b>Pay by phone / Lipa Namba</b> in your mobile money menu, enter the number above and the amount. Then sign in to your account and enter the transaction ID from the SMS – our officer confirms it.')}</p></div>` : ''}
+      <p class="l-note">${esc([c.mobile_money, c.bank].filter(Boolean).join(' · ') || ((c.lipa || []).length ? '' : T('Namba za malipo utapewa na afisa mikopo wako.', 'Your loan officer will give you the payment numbers.')))}</p></div></section>
     <section class="l-band l-soft" id="apply"><div class="l-wrap"><h2 class="l-sec">${T('Omba mkopo', 'Apply for a loan')}</h2>
       <p>${T('Fungua akaunti kwa namba ya simu, barua pepe au Gmail, jaza usajili na uombe mkopo mtandaoni – unafuatilia kila kitu kwenye akaunti yako.', 'Open an account with your phone, e-mail or Gmail, register and apply online – then follow everything in your account.')}</p>
       <p><a class="l-btn l-pri" href="#/akaunti">${u?.kind === 'customer' ? T('Akaunti yangu →', 'My account →') : T('Ingia / Fungua akaunti →', 'Sign in / Open account →')}</a></p>
-      ${c.whatsapp ? `<p>${T('Au jaza taarifa hizi; zitatumwa kwetu kupitia WhatsApp na afisa mikopo atakupigia.', 'Or fill this in; it is sent to us on WhatsApp and a loan officer will call you.')}</p>
-      <form class="l-form" id="af"><div><label for="a-n">${T('Jina kamili', 'Full name')}</label><input id="a-n" autocomplete="name" required></div><div><label for="a-ph">${T('Namba ya simu', 'Phone number')}</label><input id="a-ph" inputmode="tel" placeholder="07XX XXX XXX" required></div>
+      <p>${T('Au tuma ombi hapa kwa barua pepe yako – litafika ofisini kwetu moja kwa moja na afisa mikopo atakupigia.', 'Or send your application here with your e-mail address – it reaches our office directly and a loan officer will call you.')}</p>
+      <form class="l-form" id="af" novalidate><div><label for="a-n">${T('Jina kamili', 'Full name')}</label><input id="a-n" autocomplete="name" required></div><div><label for="a-ph">${T('Namba ya simu', 'Phone number')}</label><input id="a-ph" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" required></div>
+        <div class="l-full"><label for="a-e">${T('Barua pepe (e-mail)', 'E-mail address')}</label><input id="a-e" type="email" inputmode="email" autocomplete="email" placeholder="jina@gmail.com" required></div>
         <div><label for="a-l">${T('Mahali (kata, wilaya)', 'Location (ward, district)')}</label><input id="a-l"></div><div><label for="a-b">${T('Aina ya biashara / kazi', 'Business or job')}</label><input id="a-b"></div>
         <div><label for="a-p">${T('Aina ya mkopo', 'Loan type')}</label><select id="a-p">${opts}</select></div><div><label for="a-a">${T('Kiasi (TZS)', 'Amount (TZS)')}</label><input id="a-a" inputmode="numeric"></div>
-        <div class="l-full l-btns"><button class="l-btn l-acc" type="submit">${T('Tuma ombi kwa WhatsApp', 'Send application on WhatsApp')}</button></div><p class="l-note l-full">${T('Taarifa hizi zinatumwa moja kwa moja kwetu kwa WhatsApp; ukurasa huu hauzihifadhi.', 'These details go straight to us on WhatsApp; this page does not store them.')}</p></form>` : ''}</div></section>
+        <div class="l-hp" aria-hidden="true"><label for="a-w">Website</label><input id="a-w" tabindex="-1" autocomplete="off"></div>
+        <div class="l-full l-btns"><button class="l-btn l-acc" type="submit" id="a-go">${T('Tuma ombi', 'Send application')}</button>${c.whatsapp ? `<button class="l-btn l-wa" type="button" id="a-wa">${T('Au tuma kwa WhatsApp', 'Or send on WhatsApp')}</button>` : ''}</div>
+        <div class="l-full l-ok" id="a-ok" role="status" hidden></div>
+        <p class="l-note l-full">${T('Ombi lako linahifadhiwa kwa usalama kwenye mfumo wetu na kuonekana na wafanyakazi wa mikopo pekee. Tutakutumia uthibitisho kwa barua pepe.', 'Your application is stored securely in our system and seen only by our loan staff. We send you a confirmation by e-mail.')}</p></form></div></section>
     <section class="l-band"><div class="l-wrap"><h2 class="l-sec">${T('Maswali yanayoulizwa mara kwa mara', 'Frequently asked questions')}</h2>${FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>
     <footer class="l-lf"><div class="l-wrap"><b>${esc(c.name)} · ${esc(c.project)}</b><br>${esc(c.address || '')}${c.help_phone ? ' · ' + esc(fmtPh(c.help_phone)) : ''}${c.help_email ? ' · ' + esc(c.help_email) : ''}${c.help_hours ? `<br>${T('Saa za kazi', 'Opening hours')}: ${esc(c.help_hours)}` : ''}<br>© ${new Date().getFullYear()}</div></footer>
     <button class="l-fab" id="fab" type="button" aria-label="${T('Msaada', 'Help')}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="l-tx">${T('Msaada', 'Help')}</span></button>
@@ -122,10 +128,21 @@
     calc();
 
     // ---- WhatsApp application
-    if ($('#af')) $('#af').onsubmit = (e) => {
+    $$('[data-copy]').forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast(T('Imenakiliwa', 'Copied')); } catch { toast(b.dataset.copy); } }));
+    const appData = () => ({ full_name: $('#a-n').value.trim(), phone: $('#a-ph').value.trim(), email: $('#a-e').value.trim(), location: $('#a-l').value.trim(), business: $('#a-b').value.trim(), product_id: $('#a-p').value, amount: $('#a-a').value.replace(/\D/g, ''), website: $('#a-w').value });
+    if ($('#af')) $('#af').onsubmit = async (e) => {
       e.preventDefault();
-      const p = ps.find((x) => String(x.id) === $('#a-p').value);
-      const msg = `${T('OMBI LA MKOPO – KUWEZESHANA', 'LOAN APPLICATION – KUWEZESHANA')}\n${T('Jina', 'Name')}: ${$('#a-n').value.trim()}\n${T('Simu', 'Phone')}: ${$('#a-ph').value.trim()}\n${T('Mahali', 'Location')}: ${$('#a-l').value.trim()}\n${T('Biashara / kazi', 'Business / job')}: ${$('#a-b').value.trim()}\n${T('Aina ya mkopo', 'Loan type')}: ${p ? p.name : ''}\n${T('Kiasi', 'Amount')}: ${$('#a-a').value.trim()}`;
+      const ok = $('#a-ok'); ok.hidden = true; $('#a-go').disabled = true;
+      try {
+        const r = await api('POST', '/api/public/apply', appData());
+        ok.className = 'l-full l-ok'; ok.innerHTML = `<b>${T('Asante! Ombi lako limepokelewa.', 'Thank you! Your application has been received.')}</b> ${T('Namba ya ombi', 'Reference')}: <b>${esc(r.reference || '')}</b>. ${r.email_sent ? T('Tumekutumia uthibitisho kwa barua pepe.', 'We have sent you a confirmation e-mail.') : ''} ${T('Afisa mikopo atakupigia hivi karibuni.', 'A loan officer will call you soon.')}`;
+        ok.hidden = false; $('#af').querySelectorAll('input').forEach((i) => { if (i.id !== 'a-a') i.value = ''; });
+      } catch (err) { ok.className = 'l-full l-ok l-err'; ok.textContent = err.message; ok.hidden = false; }
+      $('#a-go').disabled = false;
+    };
+    if ($('#a-wa')) $('#a-wa').onclick = () => {
+      const d = appData(), p = ps.find((x) => String(x.id) === d.product_id);
+      const msg = `${T('OMBI LA MKOPO – KUWEZESHANA', 'LOAN APPLICATION – KUWEZESHANA')}\n${T('Jina', 'Name')}: ${d.full_name}\n${T('Simu', 'Phone')}: ${d.phone}\n${T('Barua pepe', 'E-mail')}: ${d.email}\n${T('Mahali', 'Location')}: ${d.location}\n${T('Biashara / kazi', 'Business / job')}: ${d.business}\n${T('Aina ya mkopo', 'Loan type')}: ${p ? p.name : ''}\n${T('Kiasi', 'Amount')}: ${$('#a-a').value.trim()}`;
       window.open(wa(msg), '_blank', 'noopener');
     };
 
@@ -135,7 +152,7 @@
     const BOT = [
       { k: /ongea na mtu|na mtu|agent|human|person|talk to|huduma kwa wateja|piga simu|call|customer service/, a: () => [T('Nitakuunganisha na huduma kwa wateja.', 'Let me connect you with our customer service team.'), contact()] },
       { k: /salio|balance|deni|baki|owe|statement/, a: () => [T('Ingia kwenye akaunti yako uone salio, ratiba na marejesho yako.', 'Sign in to your account to see your balance, schedule and payments.'), go('#/akaunti', 'Akaunti yangu', 'My account')] },
-      { k: /lipa|pay|mpesa|m-pesa|tigo|mixx|airtel|halopesa|benki|bank|rejesh|repay/, a: () => [T('Unaweza kulipa kwa M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, benki au taslimu kwa afisa wetu. Tumia namba ya akaunti yako kama kumbukumbu.', 'You can pay by M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, bank, or cash to our officer. Use your account number as the reference.') + ([c.mobile_money, c.bank].filter(Boolean).length ? '\n' + [c.mobile_money, c.bank].filter(Boolean).join('\n') : ''), ''] },
+      { k: /lipa|pay|mpesa|m-pesa|tigo|mixx|airtel|halopesa|benki|bank|rejesh|repay/, a: () => [T('Unaweza kulipa kwa M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, benki au taslimu kwa afisa wetu. Tumia namba ya akaunti yako kama kumbukumbu.', 'You can pay by M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, bank, or cash to our officer. Use your account number as the reference.') + ((c.lipa || []).length ? '\n' + T('Lipa Namba', 'Lipa Namba') + ':\n' + c.lipa.map((x) => `${x.provider}: ${x.number}`).join('\n') : '') + ([c.mobile_money, c.bank].filter(Boolean).length ? '\n' + [c.mobile_money, c.bank].filter(Boolean).join('\n') : ''), (c.lipa || []).length ? go('#/akaunti', 'Weka namba ya muamala', 'Enter your transaction ID') : ''] },
       { k: /masharti|mahitaji|nyaraka|require|document|nida|need|sifa/, a: () => [T('Mahitaji: kitambulisho cha NIDA, picha ndogo, mdhamini, biashara au kazi inayoendelea, na leseni ya biashara au TIN kama unayo.', 'You need: a NIDA ID, a passport photo, a guarantor, a running business or job, and a business licence or TIN if you have one.'), ''] },
       { k: /riba|interest|rate|gharama|cost|ada|fee/, a: () => [T('Riba inategemea aina ya mkopo. Tumia kikokotoo kwenye ukurasa huu kuona rejesho na jumla ya kulipa.', 'Interest depends on the loan product. Use the calculator on this page to see the instalment and total.'), go('#calc', 'Fungua kikokotoo', 'Open the calculator')] },
       { k: /omba|apply|kopa|borrow|loan|mkopo|nataka|akaunti|account|register|jisajili/, a: () => [T('Karibu! Fungua akaunti hapa mtandaoni uombe mkopo, au tuandikie WhatsApp.', 'Welcome! Open an account here and apply online, or message us on WhatsApp.'), go('#/akaunti', 'Fungua akaunti', 'Open an account')] },
@@ -163,7 +180,7 @@
   async function portal() {
     const u = K.session.user;
     if (!u || u.kind !== 'customer') {
-      $('#root').innerHTML = `${top('acct')}<div class="wrap"><div class="narrow"><div class="portal-card"><div class="ph"><div class="co">${esc((INFO.company.name || '').toUpperCase())}</div><div class="pj">${esc(INFO.company.project)}</div><div>${T('Akaunti ya mteja', 'Customer account')}</div></div>
+      $('#root').innerHTML = `${top('acct')}<div class="wrap"><div class="narrow"><div class="portal-card"><div class="ph"><img class="ph-logo" src="/assets/icon.svg" alt="" width="44" height="44"><div class="co">${esc((INFO.company.name || '').toUpperCase())}</div><div class="pj">${esc(INFO.company.project)}</div><div>${T('Akaunti ya mteja', 'Customer account')}</div></div>
         <div class="pb"><h1 style="font-size:24px">${T('Ingia au fungua akaunti', 'Sign in or open an account')}</h1>
         ${u?.kind === 'staff' ? `<p class="note warn">${T('Umeingia kama mfanyakazi. Toka kwanza ili kutumia akaunti ya mteja.', 'You are signed in as staff. Sign out first to use a customer account.')}</p><button class="btn" id="so">${T('Toka', 'Sign out')}</button>` : `<p class="sub">${T('Hakuna neno la siri: tunakutumia namba ya siri kila unapoingia. Akaunti mpya inafunguliwa ukithibitisha namba ya kwanza.', 'No password needed: we send you a code each time you sign in. A new account is created when you confirm your first code.')}</p><div id="cb"></div>`}
         ${K.session.expired ? `<p class="note">${T('Ulitolewa kwa sababu ya kutokuwa na shughuli. Ingia tena.', 'You were signed out after a period of no activity. Please sign in again.')}</p>` : ''}
@@ -226,6 +243,37 @@
   const LSTAT = { pending: ['Linasubiri uamuzi', 'Waiting for decision', 'wait'], approved: ['Limeidhinishwa', 'Approved', 'ok'], rejected: ['Limekataliwa', 'Declined', 'bad'], active: ['Unaendelea', 'Active', 'ok'], paid: ['Umelipwa wote', 'Fully paid', 'ok'], defaulted: ['Umechelewa sana', 'In default', 'bad'], written_off: ['Umefutwa', 'Written off', 'mute'] };
   const lpill = (s) => { const x = LSTAT[s] || [s, s, 'mute']; return `<span class="pill ${x[2]}">${esc(T(x[0], x[1]))}</span>`; };
 
+  // Lipa Namba: numbers to pay to, and "I have paid" (transaction ID) for a cashier to confirm
+  const CLAIM = { pending: ['Inasubiri kuthibitishwa', 'Waiting for confirmation', 'wait'], confirmed: ['Imethibitishwa', 'Confirmed', 'ok'], rejected: ['Haikupatikana', 'Not found', 'bad'] };
+  function lipaCards(lipa) {
+    return `<div class="lipa">${lipa.map((x) => `<div class="lipa-card"><div class="lipa-net">${esc(x.provider)}</div><div class="lipa-no">${esc(x.number)}</div><div class="hint">${esc(x.name)}</div><button type="button" class="btn sm" data-copy="${esc(x.number)}">${T('Nakili', 'Copy')}</button></div>`).join('')}</div>`;
+  }
+  function payPanel(s, a, c, live) {
+    const lipa = s.lipa || [], claims = s.claims || [];
+    return `<div class="panel" id="pay"><h2>${T('Lipa kwa Lipa Namba', 'Pay with Lipa Namba')}</h2>
+      ${lipa.length ? `${lipaCards(lipa)}
+        <ol class="tips"><li>${T('Fungua menyu ya pesa ya simu yako na uchague <b>Lipa kwa simu / Lipa Namba</b>.', 'Open your mobile money menu and choose <b>Pay by phone / Lipa Namba</b>.')}</li><li>${T('Weka Lipa Namba hapo juu, kiasi, na PIN yako. Hakikisha jina linaloonekana ni sahihi.', 'Enter the Lipa Namba above, the amount and your PIN. Check that the name shown is correct.')}</li><li>${T('Utapata SMS yenye <b>namba ya muamala</b> (mf. QHX12ABC34). Iweke hapa chini ili tuthibitishe malipo yako.', 'You get an SMS with a <b>transaction ID</b> (e.g. QHX12ABC34). Enter it below so we can confirm your payment.')}</li></ol>
+        ${live.length ? `<h3>${T('Nimelipa – thibitisha malipo yangu', 'I have paid – confirm my payment')}</h3><div class="form">
+          <div><label for="pc-l">${T('Mkopo', 'Loan')}</label><select id="pc-l">${live.map((l) => `<option value="${l.id}">${esc(l.loan_no)} · ${T('salio', 'balance')} ${tzs(l.balance)}</option>`).join('')}</select></div>
+          <div><label for="pc-n">${T('Mtandao uliotumia', 'Network you paid with')}</label><select id="pc-n">${lipa.map((x) => `<option value="${x.key}">${esc(x.provider)} – ${esc(x.number)}</option>`).join('')}</select></div>
+          <div><label for="pc-a">${T('Kiasi ulicholipa (TZS)', 'Amount you paid (TZS)')}</label><input id="pc-a" inputmode="numeric" value="${live[0].next_amount ? live[0].next_amount : ''}"></div>
+          <div><label for="pc-r">${T('Namba ya muamala (kutoka kwenye SMS)', 'Transaction ID (from the SMS)')}</label><input id="pc-r" autocapitalize="characters" maxlength="30" placeholder="QHX12ABC34"></div>
+          <div><label for="pc-d">${T('Tarehe ya kulipa', 'Date paid')}</label><input id="pc-d" type="date" max="${new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10)}" value="${new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10)}"></div>
+          <div style="align-self:end"><button class="btn p" id="pc-go">${T('Tuma kwa uthibitisho', 'Send for confirmation')}</button></div></div>
+          <p class="hint">${T('Afisa wetu atalinganisha na taarifa ya malipo na salio lako litabadilika. Usitume namba ile ile mara mbili.', 'Our officer checks it against the payment statement and your balance is updated. Do not send the same ID twice.')}</p>` : ''}`
+      : `<p>${T('Lipa kwa M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, benki au taslimu kwa afisa wetu. Tumia', 'Pay by M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, bank or cash to our officer. Use')} <b>${esc(a.acct_no)}</b> ${T('kama kumbukumbu.', 'as the reference.')}</p>`}
+      ${c.mobile_money ? `<p class="hint">${esc(c.mobile_money)}</p>` : ''}${c.bank ? `<p class="hint">${T('Benki', 'Bank')}: ${esc(c.bank)}</p>` : ''}
+      ${claims.length ? `<h3>${T('Malipo uliyoripoti', 'Payments you reported')}</h3><div class="scroll"><table class="stack"><thead><tr><th>${T('Tarehe', 'Date')}</th><th>${T('Namba ya muamala', 'Transaction ID')}</th><th class="n">${T('Kiasi', 'Amount')}</th><th>${T('Hali', 'Status')}</th></tr></thead><tbody>${claims.map((x) => { const st = CLAIM[x.status] || [x.status, x.status, 'mute']; return `<tr><td data-l="${T('Tarehe', 'Date')}">${fmtD(x.paid_on)}<div class="hint">${esc(x.provider)} · ${esc(x.loan_no)}</div></td><td data-l="${T('Namba ya muamala', 'Transaction ID')}"><code>${esc(x.ref)}</code></td><td class="n" data-l="${T('Kiasi', 'Amount')}">${tzs(x.amount)}</td><td data-l="${T('Hali', 'Status')}"><span class="pill ${st[2]}">${T(st[0], st[1])}</span>${x.receipt_no ? `<div class="hint">${esc(x.receipt_no)}</div>` : ''}${x.note ? `<div class="hint">${esc(x.note)}</div>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : ''}</div>`;
+  }
+  function bindPay() {
+    $$('[data-copy]').forEach((b) => (b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast(T('Imenakiliwa', 'Copied')); } catch { toast(b.dataset.copy); } }));
+    if ($('#pc-go')) $('#pc-go').onclick = async () => {
+      $('#pc-go').disabled = true;
+      try { await api('POST', '/api/customer/payment-claims', { loan_id: $('#pc-l').value, provider: $('#pc-n').value, amount: $('#pc-a').value.replace(/\D/g, ''), ref: $('#pc-r').value, paid_on: $('#pc-d').value });
+        toast(T('Asante! Tumepokea, tutathibitisha hivi karibuni.', 'Thank you! Received – we will confirm it soon.')); await portal(); document.getElementById('pay')?.scrollIntoView();
+      } catch (e) { toast(e.message); $('#pc-go').disabled = false; }
+    };
+  }
   function account(s) {
     const a = s.account, loans = s.loans || [], live = loans.filter((l) => ['active', 'defaulted'].includes(l.status));
     const open = loans.some((l) => ['pending', 'approved', 'active', 'defaulted'].includes(l.status));
@@ -236,7 +284,7 @@
       <div class="kpis"><div class="kpi"><div class="l">${T('Salio la deni', 'Balance')}</div><div class="v">${tzs(live.reduce((x, l) => x + l.balance, 0))}</div></div>
         <div class="kpi ${live.some((l) => l.days_late > 0) ? 'hot' : ''}"><div class="l">${T('Malimbikizo', 'Arrears')}</div><div class="v">${tzs(live.reduce((x, l) => x + l.arrears, 0))}</div></div>
         <div class="kpi"><div class="l">${T('Rejesho lijalo', 'Next payment')}</div><div class="v">${nx ? tzs(nx.next_amount) + `<div class="hint">${fmtD(nx.next_due)}</div>` : '—'}</div></div></div>
-      <div class="panel"><h2>${T('Jinsi ya kulipa', 'How to pay')}</h2><p>${T('Lipa kwa M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, benki au taslimu kwa afisa wetu. Tumia', 'Pay by M-Pesa, Mixx by Yas, Airtel Money, HaloPesa, bank or cash to our officer. Use')} <b>${esc(a.acct_no)}</b> ${T('kama kumbukumbu.', 'as the reference.')}</p>${c.mobile_money ? `<p>${esc(c.mobile_money)}</p>` : ''}${c.bank ? `<p>${esc(c.bank)}</p>` : ''}</div>
+      ${payPanel(s, a, c, live)}
       ${!open ? `<div class="panel"><h2>${T('Omba mkopo', 'Apply for a loan')}</h2><div class="form">
         <div><label for="a-p">${T('Aina ya mkopo', 'Loan type')}</label><select id="a-p">${INFO.products.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>
         <div><label for="a-a">${T('Kiasi (TZS)', 'Amount (TZS)')}</label><input id="a-a" inputmode="numeric"></div>
@@ -252,6 +300,7 @@
     $('#so').onclick = async () => { await K.signOut(); location.hash = '#/'; location.reload(); };
     $('#soall').onclick = async () => { if (!confirm(T('Toka kwenye simu na kompyuta zote?', 'Sign out on every phone and computer?'))) return; await K.signOut(true); location.hash = '#/'; location.reload(); };
     $$('[data-loan]').forEach((tr) => (tr.onclick = () => loanDetail(tr.dataset.loan)));
+    bindPay();
     if ($('#apply')) {
       const q = async () => { const amt = $('#a-a').value.replace(/\D/g, ''); if (!amt) { $('#a-q').textContent = ''; return; } try { const r = await api('GET', `/api/public/quote?product_id=${$('#a-p').value}&amount=${amt}`); $('#a-q').textContent = `${T('Kila rejesho', 'Each repayment')}: ${tzs(r.per_installment)} × ${r.installments} · ${T('Jumla', 'Total')}: ${tzs(r.total_repay)}${r.amount !== Number(amt) ? ' · ' + T('kiasi kinaruhusiwa', 'allowed amount') + ' ' + tzs(r.amount) : ''}`; } catch { /* ignore */ } };
       let t; $('#a-a').oninput = () => { clearTimeout(t); t = setTimeout(q, 300); }; $('#a-p').onchange = q;

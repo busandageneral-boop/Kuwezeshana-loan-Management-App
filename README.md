@@ -1,4 +1,4 @@
-# KUWEZESHANA – Microfinance management system
+# Kuwezeshana Loan Management System
 **Busanda General Company Limited** · one Node.js application with its own database:
 
 - **Website (frontend)** – home page, loan calculator, loan types, contact, and three entry doors: **Customers**, **Staff**, **Administrator**.
@@ -144,6 +144,10 @@ Put Nginx or Caddy in front for HTTPS.
 - **Updates**: replace the program files (never `DATA_DIR` or `.env`), `npm ci --omit=dev`, restart.
 - **CEO lost their phone**: sign in with a code to your e-mail and use *Sign out on all devices*. If you cannot, run `npm run reset-ceo-mfa` in the app folder (on Vercel: on your computer with the Turso settings in `.env`). (Staff: the CEO resets them in *Staff & approvals*.)
 - Monthly: read the **Sign-in log** and **Audit log**, deactivate unused staff, compare the cash book with **Reports**.
+
+## 5. Lipa Namba and website applications
+- **Lipa Namba** – in *Settings → Lipa Namba* enter your till numbers for M-Pesa, Mixx by Yas, Airtel Money and HaloPesa and the name customers see when paying. They appear on the website and in every customer's account with a copy button. After paying, the customer enters the **transaction ID** from the SMS in their account ("I have paid"). It appears at the top of **Repayments** for a cashier, who finds it on the mobile money statement and presses **Confirm** (the repayment is recorded with that ID, so it can never be entered twice) or **Not found** with a reason the customer sees.
+- **Website applications** – the *Omba mkopo* form takes the applicant's name, phone, **e-mail**, location, business, loan type and amount and sends it straight into the system as a CRM prospect (*Follow-ups*), source "Website application". The office (Help e-mail in Settings, or `CEO_EMAIL`) gets an e-mail and the applicant gets a confirmation – once e-mail sending (`SMTP_URL`) is set up. WhatsApp remains as a second button. Webhook events: `application.received`, `payment.reported`.
 
 ## 5a. Day / night view
 Every page (website, customer account, staff and admin) has a **☾ Usiku / ☀ Mchana** (Night / Day) button in the top bar. The choice is remembered on that phone or computer; until someone chooses, the page follows the device's own light or dark setting.

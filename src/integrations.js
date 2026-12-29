@@ -18,6 +18,8 @@ const SCOPES = [
 const SCOPE_KEYS = SCOPES.map((s) => s[0]);
 const EVENTS = [
   ['payment.recorded', 'A repayment was recorded'],
+  ['payment.reported', 'A customer reported a Lipa Namba payment (waiting for a cashier to confirm)'],
+  ['application.received', 'A loan application came in from the website form'],
   ['loan.applied', 'A loan application was made (office, customer portal or API)'],
   ['loan.approved', 'A loan was approved'],
   ['loan.rejected', 'A loan was rejected'],
@@ -164,6 +166,14 @@ CREATE TABLE IF NOT EXISTS webhook_deliveries (
   attempts INTEGER NOT NULL DEFAULT 0, last_status INTEGER, created_at INTEGER NOT NULL, delivered_at INTEGER, next_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS webhook_deliveries_due ON webhook_deliveries(next_at);
+-- Lipa Namba: a customer reports a payment (transaction ID); a cashier confirms it into a real repayment
+CREATE TABLE IF NOT EXISTS payment_claims (
+  id INTEGER PRIMARY KEY, loan_id INTEGER NOT NULL REFERENCES loans(id), borrower_id INTEGER NOT NULL REFERENCES borrowers(id),
+  amount INTEGER NOT NULL CHECK (amount > 0), provider TEXT NOT NULL, ref TEXT NOT NULL, paid_on TEXT NOT NULL, payer_phone TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','rejected')),
+  created_at INTEGER NOT NULL, decided_by INTEGER, decided_at INTEGER, note TEXT, receipt_no TEXT
+);
+CREATE INDEX IF NOT EXISTS payment_claims_status ON payment_claims(status);
 `;
 
 module.exports = { SCOPES, SCOPE_KEYS, EVENTS, EVENT_KEYS, SCHEMA, createKey, listKeys, revokeKey, keyFrom, apiAuth, needScope, addWebhook, listWebhooks, removeWebhook, testWebhook, emit, retryWebhooks, settle, sign, checkUrl };

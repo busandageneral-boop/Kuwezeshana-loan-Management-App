@@ -90,3 +90,19 @@
 
 /* follows the Day / Night choice on <html> (or the phone's setting) */
 :root[data-theme=light] .lp{color-scheme:light}:root[data-theme=dark] .lp{color-scheme:dark}
+.lp .l-brand{display:flex;gap:12px;align-items:center;color:#fff;text-decoration:none}
+.lp .l-brand img{width:52px;height:52px;border-radius:13px;flex:none;box-shadow:0 4px 14px #0005}
+.lp .l-tag{font-size:12px;opacity:.75;letter-spacing:.02em}
+@media(max-width:600px){.lp .l-brand img{width:44px;height:44px}}
+/* Lipa Namba on the home page */
+.lp .l-lipabox{margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--card)}
+.lp .l-lipabox h3{margin:0 0 10px;font-size:19px}
+.lp .l-lipa{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-bottom:8px}
+.lp .l-lipacard{display:flex;flex-direction:column;gap:4px;align-items:flex-start;border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:12px;padding:12px 14px;background:var(--soft)}
+.lp .l-lipanet{font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.lp .l-lipano{font-size:28px;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:var(--pri)}
+.lp .l-lipacard .l-btn{min-height:38px;padding:6px 12px;font-size:14px;margin-top:4px}
+/* application form */
+.lp .l-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.lp .l-ok{border-radius:10px;padding:12px 14px;background:light-dark(#e8f6ec,#13261a);border:1px solid light-dark(#9fd4ad,#2c5a39)}
+.lp .l-ok.l-err{background:light-dark(#fdeced,#2a1517);border-color:light-dark(#f0b7bc,#6a2a30)}
