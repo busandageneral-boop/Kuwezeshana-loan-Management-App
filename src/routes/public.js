@@ -13,8 +13,11 @@ r.get('/info', async (req, res) => {
 r.get('/quote', async (req, res) => {
   const p = await db.prepare('SELECT * FROM products WHERE id = ? AND active = 1').get(Number(req.query.product_id));
   if (!p) throw bad('Choose a loan type');
-  const amt = Math.min(p.max_amount, Math.max(p.min_amount, int(req.query.amount) || p.min_amount));
-  const q = L.quote({ ...p, principal: amt });
-  res.json({ amount: amt, per_installment: q.per_installment, total_repay: q.total_repay, total_interest: q.total_interest, fee: q.fee, received: q.received, installments: p.installments, frequency: p.frequency });
+  const asked = int(req.query.amount) || p.min_amount;
+  const amt = Math.min(p.max_amount, Math.max(p.min_amount, asked));
+  const n = Math.min(120, Math.max(1, int(req.query.installments) || p.installments));
+  const it = ['flat', 'reducing'].includes(req.query.interest_type) ? req.query.interest_type : p.interest_type;
+  const q = L.quote({ ...p, principal: amt, installments: n, interest_type: it });
+  res.json({ amount: amt, outside_limits: asked !== amt, min_amount: p.min_amount, max_amount: p.max_amount, rate_pct: p.rate_pct, fee_pct: p.fee_pct, interest_type: it, per_installment: q.per_installment, total_repay: q.total_repay, total_interest: q.total_interest, fee: q.fee, received: q.received, installments: n, frequency: p.frequency });
 });
 module.exports = r;
