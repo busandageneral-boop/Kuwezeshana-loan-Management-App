@@ -94,7 +94,7 @@
         <p class="l-note l-full">${T('Ombi lako linahifadhiwa kwa usalama kwenye mfumo wetu na kuonekana na wafanyakazi wa mikopo pekee. Tutakutumia uthibitisho kwa barua pepe.', 'Your application is stored securely in our system and seen only by our loan staff. We send you a confirmation by e-mail.')}</p></form></div></section>
     <section class="l-band l-soft"><div class="l-wrap ap-hero"><img class="ap-icon" src="/assets/icon.svg" alt="" width="96" height="96" style="width:96px">
       <div><h2 class="l-sec" style="margin-bottom:8px">${T('Pakua app ya Kuwezeshana', 'Get the Kuwezeshana app')}</h2><p style="margin:0 0 14px">${T('Kwenye Android, iPhone, iPad na kompyuta. Mtumie rafiki kiungo hiki apate app pia:', 'On Android, iPhone, iPad and computers. Send this link to a friend so they can get it too:')} <b>${esc(location.host)}/app</b></p>
-      <div class="l-btns"><a class="l-btn l-acc" href="/app">📲 ${T('Pakua app', 'Get the app')}</a><a class="l-btn l-wa" href="https://wa.me/?text=${encodeURIComponent(T('Pakua app ya KUWEZESHANA – mikopo ya Busanda General: ', 'Get the KUWEZESHANA loans app from Busanda General: ') + location.origin + '/app')}" target="_blank" rel="noopener">${T('Shiriki kwa WhatsApp', 'Share on WhatsApp')}</a><a class="l-btn" href="/app#share">${T('Njia nyingine za kushiriki', 'More ways to share')}</a></div></div></div></section>
+      <div class="l-btns"><a class="l-btn l-acc" href="/app">📲 ${T('Pakua app', 'Get the app')}</a><a class="l-btn l-wa" href="https://wa.me/?text=${encodeURIComponent(T('Pakua app ya KUWEZESHANA – mikopo ya Busanda General: ', 'Get the KUWEZESHANA loans app from Busanda General: ') + location.origin + '/app')}" target="_blank" rel="noopener" data-share="whatsapp">${T('Shiriki kwa WhatsApp', 'Share on WhatsApp')}</a><a class="l-btn" href="/app#share">${T('Njia nyingine za kushiriki', 'More ways to share')}</a></div></div></div></section>
     <section class="l-band"><div class="l-wrap"><h2 class="l-sec">${T('Maswali yanayoulizwa mara kwa mara', 'Frequently asked questions')}</h2>${FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div></section>
     <footer class="l-lf"><div class="l-wrap"><b>${esc(c.name)} · ${esc(c.project)}</b><br>${esc(c.address || '')}${c.help_phone ? ' · ' + esc(fmtPh(c.help_phone)) : ''}${c.help_email ? ' · ' + esc(c.help_email) : ''}${c.help_hours ? `<br>${T('Saa za kazi', 'Opening hours')}: ${esc(c.help_hours)}` : ''}<br>© ${new Date().getFullYear()}</div></footer>
     <button class="l-fab" id="fab" type="button" aria-label="${T('Msaada', 'Help')}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span class="l-tx">${T('Msaada', 'Help')}</span></button>
@@ -319,8 +319,10 @@
   }
 
   // ------------------------------------------------------------------ router
+  let lastTracked = null;
   async function route(fromLink) {
     const h = location.hash.replace(/^#/, '') || '/';
+    if (fromLink !== true || h.startsWith('/')) { const key = (h.split('/')[1] || '/'); if (key !== lastTracked) { lastTracked = key; K.track('visit'); } }
     // links to a section of the landing page (#calc, #apply) just scroll there
     if (fromLink === true && !h.startsWith('/') && document.querySelector('.lp') && document.getElementById(h)) { document.getElementById(h).scrollIntoView({ behavior: 'smooth' }); return; }
     try { if (h.startsWith('/akaunti')) await portal(); else home(); } catch (e) { $('#root').innerHTML = `${top()}<div class="wrap"><p class="note warn">${esc(e.message)}</p></div>`; bindTop(); }

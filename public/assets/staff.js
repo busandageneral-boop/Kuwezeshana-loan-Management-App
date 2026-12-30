@@ -111,7 +111,7 @@
     ['adminportal', 'Admin portal', ['staff.manage']], ['dashboard', 'Dashboard', null], ['borrowers', 'Borrowers', ['borrowers.view_all', 'borrowers.create', 'borrowers.edit', 'kyc.verify', 'loans.create']],
     ['loans', 'Loans', ['loans.create', 'loans.approve', 'loans.disburse', 'borrowers.view_all']], ['repayments', 'Repayments', ['payments.record', 'payments.reverse']],
     ['followups', 'Follow-ups', ['crm.use', 'payments.record', 'borrowers.view_all']], ['visits', 'Field visits (GPS)', ['visits.record', 'visits.view_all']],
-    ['online', 'Online customers', ['borrowers.view_all']], ['reports', 'Reports', ['reports.view']], ['pnl', 'Profit & loss', ['finance.view']], ['expenses', 'Expenses', ['expenses.record', 'finance.view']],
+    ['online', 'Online customers', ['borrowers.view_all']], ['reports', 'Reports', ['reports.view']], ['visitors', 'Website & app', ['reports.view']], ['pnl', 'Profit & loss', ['finance.view']], ['expenses', 'Expenses', ['expenses.record', 'finance.view']],
     ['payroll', 'Payroll', ['payroll.manage']], ['leave', 'Staff leave', ['leave.approve', 'hr.manage']],
     ['staff', 'Staff & approvals', ['staff.manage']], ['onboarding', 'Staff onboarding', ['hr.manage']],
     ['security', 'Sign-in log', ['staff.manage']], ['settings', 'Settings', ['settings.manage']], ['integrations', 'Integrations (API)', ['settings.manage']], ['audit', 'Audit log', ['audit.view']], ['me', 'My account', null],
@@ -376,6 +376,43 @@
   };
 
   // ---------------------------------------------------------------- settings
+  // ---------------------------------------------------------------- website & app visitors
+  VIEWS.visitors = async (v) => {
+    const days = Number(sessionStorage.getItem('kw_vdays') || 30);
+    const d = await api('GET', '/api/office/reports/visitors?days=' + days);
+    const n = (x) => Number(x || 0).toLocaleString('en-US');
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '—');
+    const max = Math.max(1, ...d.series.map((x) => x.visitors));
+    const bars = d.series.map((x) => `<div class="vb" title="${fmtD(x.day)}: ${x.visitors} visitors, ${x.visits} visits, ${x.installs} installs"><span class="vb-i" style="height:${x.installs ? Math.max(4, (x.installs / max) * 100) : 0}%"></span><span class="vb-v" style="height:${x.visitors ? Math.max(3, (x.visitors / max) * 100) : 0}%"></span></div>`).join('');
+    const ticks = [d.series[0], d.series[Math.floor(d.series.length / 2)], d.series.at(-1)].map((x) => `<span>${fmtD(x.day)}</span>`).join('');
+    const table = (rows, head, nameOf = (r) => esc(r.k)) => rows.length ? `<table class="stack"><thead><tr><th>${head}</th><th class="n">Visitors</th><th class="n">Visits</th></tr></thead><tbody>${rows.map((r) => `<tr><td data-l="${head}">${nameOf(r)}</td><td class="n" data-l="Visitors">${n(r.u)}</td><td class="n" data-l="Visits">${n(r.v)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No visits yet in this period.</div>';
+    const SHARE = { whatsapp: 'WhatsApp', sms: 'SMS', email: 'E-mail', copy: 'Copied link', native: 'Phone share menu' };
+    v.innerHTML = `<h1>Website & app</h1><p class="sub">How many people visit the website and how many install the Kuwezeshana app. Visitors are counted anonymously – no names, phone numbers or addresses are kept.</p>
+      <div class="acts" style="margin-top:0"><div class="seg" id="vd">${[7, 30, 90, 365].map((x) => `<button type="button" data-d="${x}" class="${x === days ? 'on' : ''}">${x === 365 ? '12 months' : x + ' days'}</button>`).join('')}</div></div>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Website visitors</div><div class="v">${n(d.visitors)}</div><small>${n(d.visits)} visits · ${n(d.new_visitors)} new</small></div>
+        <div class="kpi"><div class="l">Today</div><div class="v">${n(d.today_visitors)}</div><small>${n(d.today_visits)} visits</small></div>
+        <div class="kpi"><div class="l">App installs</div><div class="v">${n(d.installs)}</div><small>${n(d.installs_all_time)} since counting began</small></div>
+        <div class="kpi"><div class="l">People using the app</div><div class="v">${n(d.app_users)}</div><small>${n(d.app_opens)} times opened</small></div>
+        <div class="kpi"><div class="l">Tapped “Install app”</div><div class="v">${n(d.install_clickers)}</div><small>${n(d.clicked_then_installed)} of them installed (${pct(d.clicked_then_installed, d.install_clickers)})</small></div>
+        <div class="kpi"><div class="l">Loan applications from the website</div><div class="v">${n(d.applications)}</div><small>in Follow-ups</small></div>
+      </div>
+      <div class="panel"><h2>Visitors per day</h2><div class="vlegend"><span><i class="lv"></i>Visitors</span><span><i class="li"></i>App installs</span></div>
+        <div class="vchart" role="img" aria-label="Visitors and app installs per day">${bars}</div><div class="vticks">${ticks}</div>
+        <p class="hint">Hover or tap a bar for the numbers of that day.</p></div>
+      <div class="grid2">
+        <div class="panel"><h2>Where visitors come from</h2>${table(d.sources, 'Source')}</div>
+        <div class="panel"><h2>Phones and computers</h2>${table(d.devices, 'Device', (r) => esc({ phone: 'Phone', tablet: 'Tablet', computer: 'Computer' }[r.k] || r.k))}<h3>System</h3>${table(d.systems, 'System')}</div>
+      </div>
+      <div class="grid2">
+        <div class="panel"><h2>Pages</h2>${table(d.pages, 'Page', (r) => esc(r.name))}<p class="hint">App download page (/app): ${n(d.app_page_visitors)} visitors. Staff portal: ${n(d.staff_visitors)} visitors (not counted as website visitors).</p></div>
+        <div class="panel"><h2>App link shared</h2>${d.shares.length ? `<table class="stack"><thead><tr><th>How</th><th class="n">Times</th></tr></thead><tbody>${d.shares.map((r) => `<tr><td data-l="How">${esc(SHARE[r.k] || r.k)}</td><td class="n" data-l="Times">${n(r.v)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nobody has shared the app link yet.</div>'}
+          <p class="hint">Share the link from <a href="#/adminportal">Admin portal → Share the app</a>.</p></div>
+      </div>
+      <p class="hint">How installs are counted: Android phones and computers report the install; iPhones and iPads are counted the first time the app is opened from the home screen. Someone who clears their browser or uses a second device is counted again. Counting began with this version (${esc(d.from)} – ${esc(d.to)} shown).</p>`;
+    $$('#vd button', v).forEach((b) => (b.onclick = () => { sessionStorage.setItem('kw_vdays', b.dataset.d); VIEWS.visitors(v); }));
+  };
+
   // ---------------------------------------------------------------- integrations: API keys, MCP, webhooks
   VIEWS.integrations = async (v) => {
     const d = await api('GET', '/api/office/integrations');
@@ -485,7 +522,7 @@
     v.innerHTML = `<h1>Admin portal</h1><p class="sub">Your sign-in, signing out, and creating accounts for new staff and customers.</p>
       <div class="panel"><h2>Share the app</h2><p class="hint" style="margin-top:-6px">Send this link to customers and staff. It opens a page that installs the Kuwezeshana app on Android, iPhone, iPad or a computer, with a QR code to scan.</p>
         <div class="acts" style="margin-top:0"><input id="ap-l" readonly value="${esc(location.origin)}/app" style="max-width:360px"><button class="btn" id="ap-c">Copy</button>
-        <a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Pakua app ya KUWEZESHANA – mikopo ya Busanda General Company Limited: ' + location.origin + '/app')}">WhatsApp</a><a class="btn" href="/app" target="_blank" rel="noopener">Open the page (QR code)</a></div></div>
+        <a class="btn wa" target="_blank" rel="noopener" data-share="whatsapp" href="https://wa.me/?text=${encodeURIComponent('Pakua app ya KUWEZESHANA – mikopo ya Busanda General Company Limited: ' + location.origin + '/app')}">WhatsApp</a><a class="btn" href="/app" target="_blank" rel="noopener">Open the page (QR code)</a></div></div>
       <div class="panel"><h2>Signed in</h2><div class="dl"><div><span>Name</span>${esc(u.full_name)}</div><div><span>Login</span>${esc(u.email || fmtPh(u.phone))}</div><div><span>Role</span>${esc(roleName(u))}</div><div><span>Sign-in</span>${u.mfa_ok ? '✓ confirmed with a one-time code' : 'not confirmed'}</div><div><span>Auto sign-out</span>after ${K.session.idle_minutes} min without activity</div></div>
         <div class="acts"><button class="btn" id="ad-out">Sign out</button><button class="btn d" id="ad-all">Sign out on all devices</button></div><p class="hint">Use <b>Sign out on all devices</b> after a lost or stolen phone: every other session and remembered device is closed at once.</p></div>
       <div class="panel"><h2>Create a staff account</h2><p class="hint" style="margin-top:-6px">The person signs in with a code sent to this e-mail or phone, then waits until HR completes their onboarding and you approve.</p>
@@ -496,7 +533,7 @@
       <div class="panel"><h2>Waiting for approval (${waiting.length})</h2>${waiting.length ? `<div class="scroll"><table class="stack"><tbody>${waiting.map((x) => `<tr><td data-l="Name">${esc(x.full_name)}${x.admin_request ? ' <span class="pill info">admin</span>' : ''}<div class="hint">${esc(x.email || fmtPh(x.phone))}</div></td><td data-l="Onboarding">${x.onboarding.complete ? '<span class="pill ok">Onboarding complete</span>' : `<span class="pill wait">${x.onboarding.missing.length} missing</span>`}</td><td><a class="btn sm" href="#/staff">Open</a></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">Nobody is waiting.</div>'}</div>
       <div class="panel"><h2>Create a customer account</h2><div class="grid"><div><p><b>At the office or in the field:</b> register the customer yourself; their KUW- number is created at once.</p>${can('borrowers.create') ? '<a class="btn p" href="#/borrowers">Register a customer</a>' : ''}</div><div><p><b>Customer registers online:</b> send them the website address. They sign in with an SMS code, e-mail code or Google, and their account opens automatically.</p><button class="btn" id="cu-copy">Copy invitation text</button></div></div></div>
       <div class="panel"><h2>Admin shortcuts</h2><div class="acts">${NAV.filter((n) => navOk(n) && !['adminportal', 'me'].includes(n[0])).map(([k, l]) => `<a class="btn" href="#/${k}">${l}</a>`).join('')}</div></div>`;
-    if ($('#ap-c')) $('#ap-c').onclick = async () => { try { await navigator.clipboard.writeText($('#ap-l').value); toast('Link copied'); } catch { $('#ap-l').select(); } };
+    if ($('#ap-c')) $('#ap-c').onclick = async () => { K.track('share', { channel: 'copy' }); try { await navigator.clipboard.writeText($('#ap-l').value); toast('Link copied'); } catch { $('#ap-l').select(); } };
     $('#ad-out').onclick = async () => { await K.signOut(); location.hash = '#/admin'; route(); };
     $('#ad-all').onclick = async () => { if (!confirm('Sign out on every phone and computer?')) return; await K.signOut(true); location.hash = '#/admin'; route(); };
 
@@ -800,5 +837,6 @@
     try { [INFO] = await Promise.all([api('GET', '/api/public/info'), K.loadSession()]); } catch (e) { $('#root').innerHTML = `<div class="wrap"><p class="note warn">${esc(e.message)}</p></div>`; return; }
     if (K.session.user?.kind === 'staff') K.idleWatch(K.session.idle_minutes || 15, async () => { await K.signOut(); location.hash = '#/login'; location.reload(); });
     route();
+    K.track('visit');
   })();
 })();

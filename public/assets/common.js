@@ -55,6 +55,18 @@ const K = (() => {
     if (!r.ok) { const e = new Error(data?.error || `Error ${r.status}`); e.status = r.status; throw e; }
     return data;
   }
+  // Anonymous visit counting: a random number kept on this device (no name, phone or address is sent)
+  const visitor = (() => { try { let v = localStorage.getItem('kw_vid'); if (!v) { const a = new Uint8Array(16); crypto.getRandomValues(a); v = btoa(String.fromCharCode(...a)).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_', '=': '' }[c])); localStorage.setItem('kw_vid', v); } return v; } catch { return null; } })();
+  const isApp = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  function track(event, extra = {}) {
+    if (!visitor) return;
+    const params = new URLSearchParams(location.search);
+    const body = { event, vid: visitor, page: location.pathname === '/' ? (location.hash.replace(/^#\/?/, '') || '/') : location.pathname, ref: document.referrer || '', src: isApp() ? 'app' : params.get('src') || params.get('utm_source') || '', standalone: isApp(), ...extra };
+    try { fetch('/api/public/track', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session.csrf ? { 'X-KW-CSRF': session.csrf } : {}) }, body: JSON.stringify(body), keepalive: true, credentials: 'same-origin' }).catch(() => {}); } catch { /* counting is optional */ }
+  }
+  // one "app opened" per session when running as the installed app (also counts iPhone installs)
+  try { if (isApp() && !sessionStorage.getItem('kw_open')) { sessionStorage.setItem('kw_open', '1'); setTimeout(() => track('app_open'), 300); } } catch { /* ignore */ }
+
   async function loadSession() { session = await api('GET', '/api/auth/session'); return session; }
 
   // ---------- sign in with a code (SMS / e-mail) or Google
@@ -121,5 +133,5 @@ const K = (() => {
   }
   async function signOut(all) { try { await api('POST', all ? '/api/auth/logout-all' : '/api/auth/logout', {}); } catch { /* ignore */ } session = { user: null, csrf: null }; }
 
-  return { pname, $, $$, esc, tzs, fmtD, fmtT, fmtPh, waUrl, T, setLang, get lang() { return LANG; }, toast, modal, closeModal, api, loadSession, get session() { return session; }, codeBox, idleWatch, signOut };
+  return { track, pname, $, $$, esc, tzs, fmtD, fmtT, fmtPh, waUrl, T, setLang, get lang() { return LANG; }, toast, modal, closeModal, api, loadSession, get session() { return session; }, codeBox, idleWatch, signOut };
 })();

@@ -1,6 +1,6 @@
 {
   "name": "kuwezeshana",
-  "version": "2.10.0",
+  "version": "2.11.0",
   "description": "Kuwezeshana Loan Management System (lending, collection, CRM, GPS visits, expenses, profit & loss, HR & payroll) – Busanda General Company Limited. Website (customer portal + staff portal) and backend in one Node.js app.",
   "main": "server.js",
   "scripts": {

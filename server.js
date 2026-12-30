@@ -70,6 +70,7 @@ async function housekeeping() {
   await db.prepare('DELETE FROM otps WHERE expires_at < ?').run(Date.now() - 864e5);
   await db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
   await require('./src/integrations').retryWebhooks(); // resend webhooks that failed
+  await require('./src/analytics').prune(); // visitor counts older than ~13 months
 }
 // Called by Vercel Schedules (vercel.json) with "Authorization: Bearer <CRON_SECRET>".
 app.get('/api/cron/daily', async (req, res) => {

@@ -155,6 +155,9 @@ The system is an installable web app (PWA). It works in any modern browser on An
 - **Apple App Store**: Apple only accepts personal-loan apps whose maximum APR (with fees) is 36% or less and that do not require full repayment within 60 days, so the current loan products would not pass for a customer app. iPhone and iPad users install it from Safari instead (no App Store needed). A staff-only app can be distributed privately (Apple Business Manager custom app) if wanted.
 - **Languages**: Swahili and English everywhere. The staff and admin pages use a Swahili dictionary (`public/assets/i18n-staff.js`); add or correct a phrase there. The language chosen is remembered on the device for the whole system.
 
+## 5e. Website & app visitors report
+*Back office → Website & app* (anyone with "See reports") shows, for the last 7 / 30 / 90 days or 12 months: website visitors (unique and visits, new, today), app installs (Android and computers report the install; iPhone/iPad count the first opening from the home screen), people using the installed app, how many tapped "Install app" and how many of them installed, loan applications from the website form, visitors per day (chart), where visitors come from (WhatsApp, Google, Facebook, QR code, direct…), phones vs computers and systems, pages, and how often the app link was shared. Counting is anonymous and first-party: a random number kept in the browser identifies a returning visitor; the server stores only a fingerprint of it, never names, phone numbers or IP addresses. Robots are ignored; data older than ~13 months is deleted.
+
 ## 5a. Day / night view
 Every page (website, customer account, staff and admin) has a **☾ Usiku / ☀ Mchana** (Night / Day) button in the top bar. The choice is remembered on that phone or computer; until someone chooses, the page follows the device's own light or dark setting.
 

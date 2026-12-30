@@ -34,14 +34,15 @@
           <div class="ap-link"><input id="ap-url" readonly value="${esc(link)}" aria-label="${T('Kiungo cha app', 'App link')}"><button class="l-btn" id="ap-copy" type="button">${T('Nakili', 'Copy')}</button></div>
           <div class="l-btns ap-btns">
             ${navigator.share ? `<button class="l-btn l-acc" id="ap-share" type="button">📤 ${T('Shiriki', 'Share')}</button>` : ''}
-            <a class="l-btn l-wa" href="https://wa.me/?text=${encodeURIComponent(msg())}" target="_blank" rel="noopener">WhatsApp</a>
-            <a class="l-btn" href="sms:?&body=${encodeURIComponent(msg())}">SMS</a>
-            <a class="l-btn" href="mailto:?subject=${encodeURIComponent(T('App ya Kuwezeshana', 'Kuwezeshana app'))}&body=${encodeURIComponent(msg())}">${T('Barua pepe', 'E-mail')}</a>
+            <a class="l-btn l-wa" data-share="whatsapp" href="https://wa.me/?text=${encodeURIComponent(msg())}" target="_blank" rel="noopener">WhatsApp</a>
+            <a class="l-btn" data-share="sms" href="sms:?&body=${encodeURIComponent(msg())}">SMS</a>
+            <a class="l-btn" data-share="email" href="mailto:?subject=${encodeURIComponent(T('App ya Kuwezeshana', 'Kuwezeshana app'))}&body=${encodeURIComponent(msg())}">${T('Barua pepe', 'E-mail')}</a>
           </div></div></div></section>
       <footer class="l-lf"><div class="l-wrap"><b>Busanda General Company Limited · KUWEZESHANA</b><br><a href="/">${T('Rudi tovutini', 'Back to the website')}</a></div></footer></div>`;
     $('#lang').onclick = () => { K.setLang(K.lang === 'en' ? 'sw' : 'en'); render(); };
-    $('#ap-copy').onclick = async () => { try { await navigator.clipboard.writeText(link); toast(T('Kiungo kimenakiliwa', 'Link copied')); } catch { $('#ap-url').select(); toast(T('Chagua kiungo uinakili', 'Select the link and copy it')); } };
-    if ($('#ap-share')) $('#ap-share').onclick = async () => { try { await navigator.share({ title: T('App ya Kuwezeshana', 'Kuwezeshana app'), text: msg(), url: link }); } catch { /* closed */ } };
+    $('#ap-copy').onclick = async () => { K.track('share', { channel: 'copy' }); try { await navigator.clipboard.writeText(link); toast(T('Kiungo kimenakiliwa', 'Link copied')); } catch { $('#ap-url').select(); toast(T('Chagua kiungo uinakili', 'Select the link and copy it')); } };
+    if ($('#ap-share')) $('#ap-share').onclick = async () => { K.track('share', { channel: 'native' }); try { await navigator.share({ title: T('App ya Kuwezeshana', 'Kuwezeshana app'), text: msg(), url: link }); } catch { /* closed */ } };
   }
   render();
+  K.track('visit');
 })();

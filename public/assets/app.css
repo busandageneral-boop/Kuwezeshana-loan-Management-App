@@ -110,3 +110,16 @@ details summary{cursor:pointer;font-weight:600;margin-top:8px}
 .lipa-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--card);display:flex;flex-direction:column;gap:4px;align-items:flex-start}
 .lipa-net{font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
 .lipa-no{font-size:26px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:var(--pri)}
+/* website & app report */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.grid2 .panel{margin:0 0 14px}
+.kpi small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.vchart{display:flex;align-items:flex-end;gap:2px;height:180px;border-bottom:1px solid var(--line);padding-top:6px}
+.vb{flex:1;min-width:2px;height:100%;position:relative;display:flex;align-items:flex-end;cursor:default}
+.vb-v{width:100%;background:var(--pri);border-radius:3px 3px 0 0;opacity:.85}
+.vb-i{position:absolute;left:25%;width:50%;bottom:0;background:var(--acc);border-radius:3px 3px 0 0;z-index:1;box-shadow:0 0 0 1.5px var(--card)}
+.vb:hover .vb-v{opacity:1}
+.vticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
+.vlegend{display:flex;gap:16px;font-size:13px;color:var(--mute);margin:-4px 0 8px}
+.vlegend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.vlegend .lv{background:var(--pri)}.vlegend .li{background:var(--acc)}

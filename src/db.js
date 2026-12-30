@@ -390,6 +390,7 @@ async function setup() {
   await db.exec(SCHEMA);
   await db.exec(SCHEMA2);
   await db.exec(require('./integrations').SCHEMA); // API keys and webhooks
+  await db.exec(require('./analytics').SCHEMA); // website & app visitor counts
   await addCol('loans', 'topup_of', 'INTEGER REFERENCES loans(id)');
   await addCol('loans', 'settled_amount', 'INTEGER DEFAULT 0');
   await addCol('loans', 'closed_at', 'INTEGER');

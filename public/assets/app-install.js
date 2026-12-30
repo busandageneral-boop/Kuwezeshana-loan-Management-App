@@ -9,7 +9,7 @@
   const standalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   const ios = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; paint(); });
-  window.addEventListener('appinstalled', () => { deferred = null; paint(); });
+  window.addEventListener('appinstalled', () => { deferred = null; paint(); try { K.track('installed'); } catch { /* ignore */ } });
   function paint() {
     document.querySelectorAll('[data-install-app]').forEach((b) => {
       b.hidden = standalone();
@@ -35,7 +35,9 @@
     document.body.appendChild(box);
   }
   document.addEventListener('click', async (e) => {
+    const sh = e.target.closest && e.target.closest('[data-share]'); if (sh) { try { K.track('share', { channel: sh.dataset.share }); } catch { /* ignore */ } return; }
     const b = e.target.closest && e.target.closest('[data-install-app]'); if (!b) return;
+    try { K.track('install_click'); } catch { /* ignore */ }
     e.preventDefault();
     if (deferred) { deferred.prompt(); try { await deferred.userChoice; } catch { /* closed */ } deferred = null; paint(); } else help();
   });

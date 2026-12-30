@@ -1,8 +1,8 @@
 /* KUWEZESHANA service worker: opens the app fast and shows an offline page when there is no network.
    Account data (/api/…) is NEVER stored on the device: it always comes fresh from the server. */
-const VERSION = 'kw-2.10.0';
-const SHELL = ['/', '/staff', '/app', '/offline.html', '/assets/app-page.js?v=2.10.0', '/assets/app-install.js?v=2.10.0', '/manifest.webmanifest',
-  '/assets/app.css?v=2.10.0', '/assets/home.css?v=2.10.0', '/assets/theme.js?v=2.10.0', '/assets/common.js?v=2.10.0', '/assets/i18n-staff.js?v=2.10.0', '/assets/home.js?v=2.10.0', '/assets/staff.js?v=2.10.0',
+const VERSION = 'kw-2.11.0';
+const SHELL = ['/', '/staff', '/app', '/offline.html', '/assets/app-page.js?v=2.11.0', '/assets/app-install.js?v=2.11.0', '/manifest.webmanifest',
+  '/assets/app.css?v=2.11.0', '/assets/home.css?v=2.11.0', '/assets/theme.js?v=2.11.0', '/assets/common.js?v=2.11.0', '/assets/i18n-staff.js?v=2.11.0', '/assets/home.js?v=2.11.0', '/assets/staff.js?v=2.11.0',
   '/assets/icon.svg', '/assets/icon-192.png', '/assets/fonts/literata-400.woff2', '/assets/fonts/literata-600.woff2', '/assets/fonts/literata-700.woff2'];
 
 const pageKey = (u) => (u.pathname.startsWith('/staff') ? '/staff' : ['/app', '/pakua'].includes(u.pathname) ? '/app' : '/');

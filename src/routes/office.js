@@ -385,6 +385,9 @@ r.get('/access-log', need('staff.manage'), async (req, res) => {
   res.json(await db.prepare('SELECT e.*, u.full_name FROM login_events e LEFT JOIN users u ON u.id = e.user_id ORDER BY e.id DESC LIMIT 300').all());
 });
 
+// ------------------------------------------------------------------ website & app visitors
+r.get('/reports/visitors', need('reports.view'), async (req, res) => res.json(await require('../analytics').report(req.query.days)));
+
 // ------------------------------------------------------------------ integrations (API keys, webhooks) – CEO / settings only
 const I = require('../integrations');
 r.get('/integrations', need('settings.manage'), async (req, res) => {

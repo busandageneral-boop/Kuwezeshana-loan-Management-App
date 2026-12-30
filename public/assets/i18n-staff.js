@@ -596,7 +596,7 @@
 "Visit": "Ziara",
 "Visit saved": "Ziara imehifadhiwa",
 "Visited": "Ametembelewa",
-"Visits": "Ziara",
+"Visits": "Matembeleo",
 "Void": "Batilisha",
 "Voided": "Imebatilishwa",
 "WCF employer %": "WCF mwajiri %",
@@ -745,7 +745,42 @@
 "Share the app": "Shiriki app",
 "Send this link to customers and staff. It opens a page that installs the Kuwezeshana app on Android, iPhone, iPad or a computer, with a QR code to scan.": "Tuma kiungo hiki kwa wateja na wafanyakazi. Kinafungua ukurasa unaoweka app ya Kuwezeshana kwenye Android, iPhone, iPad au kompyuta, pamoja na QR code ya kuchanganua.",
 "Open the page (QR code)": "Fungua ukurasa (QR code)",
-"Link copied": "Kiungo kimenakiliwa"
+"Link copied": "Kiungo kimenakiliwa",
+"Website & app": "Tovuti na app",
+"How many people visit the website and how many install the Kuwezeshana app. Visitors are counted anonymously – no names, phone numbers or addresses are kept.": "Watu wangapi wanatembelea tovuti na wangapi wanaweka app ya Kuwezeshana. Wageni wanahesabiwa bila majina – hakuna majina, namba za simu wala anwani zinazohifadhiwa.",
+"7 days": "Siku 7",
+"12 months": "Miezi 12",
+"Website visitors": "Wageni wa tovuti",
+"Today": "Leo",
+"App installs": "App zilizowekwa",
+"People using the app": "Watu wanaotumia app",
+"Tapped “Install app”": "Waliobonyeza “Pakua app”",
+"Loan applications from the website": "Maombi ya mkopo kutoka tovuti",
+"in Follow-ups": "kwenye Ufuatiliaji",
+"Visitors per day": "Wageni kwa siku",
+"Visitors": "Wageni",
+"Hover or tap a bar for the numbers of that day.": "Weka kipanya au gusa mstari kuona namba za siku hiyo.",
+"Where visitors come from": "Wageni wanatoka wapi",
+"Source": "Chanzo",
+"Phones and computers": "Simu na kompyuta",
+"System": "Mfumo",
+"Tablet": "Tablet",
+"Computer": "Kompyuta",
+"Pages": "Kurasa",
+"Page": "Ukurasa",
+"App link shared": "Kiungo cha app kimeshirikiwa",
+"How": "Kwa njia gani",
+"Times": "Mara",
+"Nobody has shared the app link yet.": "Bado hakuna aliyeshiriki kiungo cha app.",
+"No visits yet in this period.": "Bado hakuna matembeleo katika kipindi hiki.",
+"Home": "Mwanzo",
+"Customer account": "Akaunti ya mteja",
+"App download page": "Ukurasa wa kupakua app",
+"Direct / typed": "Moja kwa moja / ameandika anwani",
+"QR code": "QR code",
+"Installed app": "App iliyowekwa",
+"Copied link": "Kiungo kilinakiliwa",
+"Phone share menu": "Menyu ya kushiriki ya simu"
 };
   const SKIP = new Set(['SCRIPT', 'STYLE', 'CODE', 'PRE', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION']);
   const lang = () => { try { return (typeof K !== 'undefined' && K.lang) || localStorage.getItem('kw_lang') || 'sw'; } catch { return 'sw'; } };
@@ -755,6 +790,12 @@
     let m;
     if ((m = t.match(/^Wrong code\. (\d+) tries left\.$/))) return `Namba ya siri si sahihi. Umebakiza majaribio ${m[1]}.`;
     if ((m = t.match(/^(\d+) promises?$/))) return `ahadi ${m[1]}`;
+    if ((m = t.match(/^([\d,]+) visits · ([\d,]+) new$/))) return `matembeleo ${m[1]} · ${m[2]} wapya`;
+    if ((m = t.match(/^([\d,]+) visits$/))) return `matembeleo ${m[1]}`;
+    if ((m = t.match(/^([\d,]+) since counting began$/))) return `${m[1]} tangu kuanza kuhesabu`;
+    if ((m = t.match(/^([\d,]+) times opened$/))) return `imefunguliwa mara ${m[1]}`;
+    if ((m = t.match(/^([\d,]+) of them installed \((\d+%|—)\)$/))) return `${m[1]} kati yao waliweka app (${m[2]})`;
+    if ((m = t.match(/^(\d+) days$/))) return `Siku ${m[1]}`;
     if ((m = t.match(/^(\d+) late$/))) return `${m[1]} wamechelewa`;
     if ((m = t.match(/^income (.+)$/))) return `mapato ${m[1]}`;
     if (t.includes(' · ')) { const parts = t.split(' · '); const outp = parts.map((x) => tr(x) ?? x); if (outp.some((x, i) => x !== parts[i])) return outp.join(' · '); }
